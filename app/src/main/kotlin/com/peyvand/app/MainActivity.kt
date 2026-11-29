@@ -19,11 +19,6 @@ import com.peyvand.app.presentation.connection.PeerConnectionViewModel
 import com.peyvand.app.presentation.connection.PeerConnectionViewModelFactory
 import com.peyvand.app.presentation.MainViewModelFactory
 import com.peyvand.app.presentation.PeyvandApp
-import com.peyvand.app.presentation.transfer.FileTransferViewModel
-import com.peyvand.app.presentation.transfer.FileTransferViewModelFactory
-import com.peyvand.core.transfer.session.TransferSessionPhase
-import com.peyvand.app.presentation.files.ShareSelectionViewModel
-import com.peyvand.app.presentation.files.ShareSelectionViewModelFactory
 import com.peyvand.app.presentation.StartupErrorScreen
 import com.peyvand.app.presentation.StartupLoadingScreen
 import com.peyvand.app.presentation.discovery.DeviceDiscoveryViewModel
@@ -45,9 +40,7 @@ class MainActivity : AppCompatActivity() {
             val languageViewModel: MainViewModel,
             val discoveryViewModel: DeviceDiscoveryViewModel,
             val networkEnvironmentViewModel: NetworkEnvironmentViewModel,
-            val shareSelectionViewModel: ShareSelectionViewModel,
             val peerConnectionViewModel: PeerConnectionViewModel,
-            val fileTransferViewModel: FileTransferViewModel,
             val chatViewModel: ChatViewModel,
         ) : StartupState
     }
@@ -75,9 +68,7 @@ class MainActivity : AppCompatActivity() {
                         languageViewModel = state.languageViewModel,
                         discoveryViewModel = state.discoveryViewModel,
                         networkEnvironmentViewModel = state.networkEnvironmentViewModel,
-                        shareSelectionViewModel = state.shareSelectionViewModel,
                         peerConnectionViewModel = state.peerConnectionViewModel,
-                        fileTransferViewModel = state.fileTransferViewModel,
                         chatViewModel = state.chatViewModel,
                     )
                 }
@@ -100,8 +91,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
-        // Receive publication uses PEYVAND's app-managed destination; no SAF picker
-        // temporarily backgrounds this Activity during the current transfer flow.
+        // Native Android pickers may temporarily pause this Activity. The authenticated
+        // session-owned FILE_TRANSFER channel remains scoped to the peer session.
         discoveryRepository.stopMonitoring()
         networkEnvironmentRepository.stopMonitoring()
         super.onStop()
@@ -143,28 +134,12 @@ class MainActivity : AppCompatActivity() {
                     NetworkEnvironmentViewModelFactory(networkEnvironmentRepository),
                 )[NetworkEnvironmentViewModel::class.java]
 
-                val shareSelectionViewModel = ViewModelProvider(
-                    this@MainActivity,
-                    ShareSelectionViewModelFactory(
-                        (application as PeyvandApplication).shareCatalogRepository,
-                    ),
-                )[ShareSelectionViewModel::class.java]
-
                 val peerConnectivityRepository =
                     (application as PeyvandApplication).peerConnectionRepository
                 val peerConnectionViewModel = ViewModelProvider(
                     this@MainActivity,
                     PeerConnectionViewModelFactory(peerConnectivityRepository),
                 )[PeerConnectionViewModel::class.java]
-
-                val fileTransferViewModel = ViewModelProvider(
-                    this@MainActivity,
-                    FileTransferViewModelFactory(
-                        connectivityRepository = peerConnectivityRepository,
-                        storageRepository = (application as PeyvandApplication)
-                            .transferFileStorageRepository,
-                    ),
-                )[FileTransferViewModel::class.java]
 
                 val peyvandApplication = application as PeyvandApplication
                 val chatViewModel = ViewModelProvider(
@@ -173,6 +148,8 @@ class MainActivity : AppCompatActivity() {
                         chatRepository = peyvandApplication.chatRepository,
                         trustedPeerRepository = peyvandApplication.trustedPeerRepository,
                         connectivityRepository = peerConnectivityRepository,
+                        shareCatalogRepository = peyvandApplication.shareCatalogRepository,
+                        transferStorageRepository = peyvandApplication.transferFileStorageRepository,
                     ),
                 )[ChatViewModel::class.java]
 
@@ -180,9 +157,7 @@ class MainActivity : AppCompatActivity() {
                     languageViewModel = languageViewModel,
                     discoveryViewModel = discoveryViewModel,
                     networkEnvironmentViewModel = networkEnvironmentViewModel,
-                    shareSelectionViewModel = shareSelectionViewModel,
                     peerConnectionViewModel = peerConnectionViewModel,
-                    fileTransferViewModel = fileTransferViewModel,
                     chatViewModel = chatViewModel,
                 )
             } catch (cancellation: CancellationException) {

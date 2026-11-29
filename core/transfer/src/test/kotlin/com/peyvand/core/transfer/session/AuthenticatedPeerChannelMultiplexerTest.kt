@@ -10,6 +10,7 @@ import com.peyvand.core.transfer.protocol.TransferFrameType
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
 import java.util.UUID
+import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -142,6 +143,79 @@ class AuthenticatedPeerChannelMultiplexerTest {
         assertNotNull(failureCause.get())
 
         fileA.close()
+        pair.first.close()
+        pair.second.close()
+    }
+
+
+    @Test
+    fun `concurrent file writers keep every protocol frame atomic`() {
+        val pair = createPair()
+        val writer = pair.first.openChannel(AuthenticatedPeerChannelPurpose.FILE_TRANSFER)!!
+        val reader = pair.second.openChannel(AuthenticatedPeerChannelPurpose.FILE_TRANSFER)!!
+        val writersReady = CountDownLatch(2)
+        val start = CountDownLatch(1)
+        val failure = AtomicReference<Throwable?>()
+        val framesPerWriter = 64
+        val expectedFrameCount = framesPerWriter * 2
+
+        val threads = (0..1).map { writerId ->
+            Thread {
+                writersReady.countDown()
+                try {
+                    check(start.await(3, TimeUnit.SECONDS))
+                    repeat(framesPerWriter) { sequence ->
+                        val payload = ByteBuffer.allocate(16)
+                            .putLong(writerId.toLong())
+                            .putLong(sequence.toLong())
+                            .array()
+                        TransferFrameCodec.write(
+                            TransferFrame(
+                                TransferFrameCodec.CHAT_ATTACHMENT_PROTOCOL_VERSION,
+                                TransferFrameType.BATCH_OFFER,
+                                sessionId,
+                                payload,
+                            ),
+                            writer.outputStream,
+                        )
+                        writer.outputStream.flush()
+                    }
+                } catch (exception: Throwable) {
+                    failure.compareAndSet(null, exception)
+                }
+            }.apply {
+                name = "peyvand-file-frame-writer-$writerId"
+                isDaemon = true
+                start()
+            }
+        }
+
+        assertTrue(writersReady.await(3, TimeUnit.SECONDS))
+        start.countDown()
+        threads.forEach { it.join(5_000) }
+        assertTrue("Both concurrent writers should finish.", threads.none { it.isAlive })
+        failure.get()?.let { throw AssertionError("A concurrent writer failed.", it) }
+
+        val received = HashSet<Pair<Long, Long>>(expectedFrameCount)
+        repeat(expectedFrameCount) {
+            val frame = TransferFrameCodec.read(reader.inputStream)
+            assertNotNull(frame)
+            assertEquals(TransferFrameCodec.CHAT_ATTACHMENT_PROTOCOL_VERSION, frame!!.protocolVersion)
+            assertEquals(TransferFrameType.BATCH_OFFER, frame.type)
+            assertEquals(sessionId, frame.sessionId)
+            val payload = frame.payloadBytes()
+            assertEquals(16, payload.size)
+            val decoded = ByteBuffer.wrap(payload)
+            val writerId = decoded.long
+            val sequence = decoded.long
+            assertTrue(writerId in 0L..1L)
+            assertTrue(sequence in 0L until framesPerWriter.toLong())
+            assertTrue("Duplicate or corrupted frame identity.", received.add(writerId to sequence))
+        }
+        assertEquals(expectedFrameCount, received.size)
+
+        writer.close()
+        reader.close()
         pair.first.close()
         pair.second.close()
     }

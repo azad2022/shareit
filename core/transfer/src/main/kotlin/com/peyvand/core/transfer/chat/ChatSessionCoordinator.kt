@@ -21,11 +21,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Owns the one exclusive authenticated stream while a conversation is active.
+ * Owns the CHAT logical child channel while a conversation is active.
  *
  * Incoming messages are ACKed only after Room has committed them. Outgoing messages remain
  * in the durable outbox until a matching message-ID + sender-sequence ACK is received.
- * This coordinator must never run concurrently with the file-transfer coordinator.
+ * It may run concurrently with the FILE_TRANSFER child-channel coordinator only when both
+ * leases come from the same authenticated multiplexer. The parent multiplexer owns the single
+ * TLS reader/writer; this coordinator must never read or write the FILE_TRANSFER lease.
  */
 class ChatSessionCoordinator(
     private val scope: CoroutineScope,

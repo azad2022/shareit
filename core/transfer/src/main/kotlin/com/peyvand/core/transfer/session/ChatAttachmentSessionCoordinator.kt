@@ -16,6 +16,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class ChatAttachmentDirection {
     OUTGOING,
@@ -132,6 +134,7 @@ class ChatAttachmentSessionCoordinator(
             try {
                 for (batch in outgoingQueue) {
                     if (closed.get()) break
+                    mutableState.update { it.copy(queueFull = false) }
                     executeOutgoingBatch(batch)
                 }
             } catch (cancellation: CancellationException) {
@@ -234,8 +237,9 @@ class ChatAttachmentSessionCoordinator(
         )
 
         try {
-            transferCoordinator.send(
-                channel = routedChannel,
+            withContext(Dispatchers.IO) {
+                transferCoordinator.send(
+                    channel = routedChannel,
                 selectedItems = batch.items,
                 cancellationRequests = outgoingCancellations,
                 isCancelledBeforeStart = cancelledBeforeStart::contains,
@@ -273,13 +277,17 @@ class ChatAttachmentSessionCoordinator(
                 onItemOutcome = ::applyOutcome,
                 batchId = batch.batchId,
                 channelInput = route.inputStream,
-                protocolVersion = TransferFrameCodec.CHAT_ATTACHMENT_PROTOCOL_VERSION,
-            )
+                    protocolVersion = TransferFrameCodec.CHAT_ATTACHMENT_PROTOCOL_VERSION,
+                )
+            }
         } catch (cancellation: CancellationException) {
             if (!closed.get()) markBatch(batch, ChatAttachmentStatus.INTERRUPTED, "CANCELLED_BY_LIFECYCLE")
             throw cancellation
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
             markBatch(batch, ChatAttachmentStatus.FAILED, "SEND_FAILED")
+            // An unhandled sender/protocol exception may leave the peer waiting for a
+            // terminal receipt. Fail this logical channel closed rather than reusing it.
+            if (!closed.get()) handleChannelFailure(failure)
         } finally {
             route.close()
         }

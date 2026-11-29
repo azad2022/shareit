@@ -130,3 +130,15 @@ Do not add a second TLS socket or allow two protocol readers to consume the same
 ## Protocol amendment reference
 
 The versioned wire-level implementation is specified by ADR-0019 (Correlated Bidirectional Chat Attachment Protocol v4). ADR-0019 preserves CP-004's v3 path, requires batch-ID correlation for every chat attachment frame, supports one-item and multi-item manifests, and defines the single-reader route limits. If ADR-0018 and ADR-0019 appear to differ on frame routing or protocol compatibility, ADR-0019 is authoritative for the chat attachment wire protocol; ADR-0018 remains authoritative for product consent, session scope, UX and lifecycle.
+
+
+## Implementation review update — 2026-11-29
+
+The CP-CHAT-003 integration now follows the session-scoped model in source:
+
+- `ChatPeerSessionSupervisor` owns the CHAT and FILE_TRANSFER sibling leases from one authenticated multiplexer session and shuts both down together on session termination.
+- The FILE_TRANSFER child starts as part of the chat session, not after a user presses a receive button. Inbound v4 offers and all validated manifest items are accepted automatically only while the exact session grant remains active.
+- The conversation uses one native attachment entry point (Photo Picker or system document picker) and displays real incoming/outgoing transfer cards without leaving the chat.
+- The single router still owns inbound FILE_TRANSFER frames; no second reader or socket was introduced. A failed file child is not recreated inside the same session because that would reset its replay registry.
+- Outbound transfer protocol/orchestration runs on `Dispatchers.IO`, not Main.
+- This is implementation progress, not acceptance. Attachment metadata/content references are not yet durably persisted, and exact-head CI, storage, accessibility and physical-device tests are still required.

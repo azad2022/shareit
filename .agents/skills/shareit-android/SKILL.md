@@ -20,14 +20,25 @@ PEYVAND competes in the same product category as SHAREit and may use blue-and-wh
 - CP-CHAT-002 includes a stable Android Keystore peer identity, identity proof bound to a SAS-approved mutually authenticated TLS session, trusted-peer persistence, bounded chat message/ACK frames, durable receive-before-ACK semantics, reconnect outbox replay, one-reader/one-writer TLS multiplexing for CHAT and FILE_TRANSFER, and the chat-first Compose UI that delegates attachments to the existing file-transfer subsystem.
 - The new user decision supersedes older planning text that describes PEYVAND as transfer-first or chat as a secondary destination. The app's primary home is the local conversation list; Nearby/Devices and Transfers remain supporting destinations. File selection and transfer are initiated from the conversation.
 - Voice/video call controls may appear as disabled future affordances only. Voice/video calls, voice notes, group chat, read receipts, remote deletion, cloud backup, server/relay/account/push delivery, and remote recovery remain outside this authorization.
-- Attachment bytes must remain on the existing FILE_TRANSFER logical channel and use the existing receiver-consent, integrity, and publication flow. Never run a chat reader and a transfer reader directly against the same TLS socket. Only the reviewed multiplexer owns the socket streams; logical channels have one consumer each.
+- CP-CHAT-003 was separately authorized on 2026-11-17 on `feature/cp-chat-003-bidirectional-attachments`: after the initiating device requests connection and the other user accepts and completes the existing SAS/mTLS/identity checks, that exact authenticated session grants both peers automatic receive permission. Do not add a separate Prepare to Receive action or per-file/per-batch prompts. The grant is memory-only and is destroyed on disconnect/session failure.
+- CP-CHAT-003 uses native Photo Picker and system document picker from the conversation, keeps the composer open, and renders real transfer state in the chat timeline. A `ChatPeerSessionSupervisor` owns CHAT and FILE_TRANSFER sibling leases from the same authenticated multiplexer. The parent mux remains the only TLS reader/writer; one `BatchTransferFrameRouter` owns FILE_TRANSFER input. v4 attachment frames are correlated by batch/item IDs; bounded one-inbound/one-outbound activity is permitted. No second socket, independent raw-stream reader, or protocol downgrade is allowed.
+- Incoming v4 offers and all validated items are accepted automatically only while the matching authenticated session is alive and resource/storage policy allows them. This is not permission to open, execute or install content. APK installation remains an explicit Android PackageInstaller action.
 - The current mTLS certificate is ephemeral and session-scoped. Never use it, a discovery name, an IP/MAC address, or a socket endpoint as persistent peer identity. Trust a stable public-key fingerprint only after bilateral SAS approval, pinned mTLS, and a valid signature proof bound to the current session transcript.
 - The product owner's no-server boundary is absolute: no central server, backend, hosted database, account service, push service, cloud message store, relay, or operator-held chat data. Message content/history/outbox remain in the participating phones' private app data.
 - The 2026-11-01 CP-001/CP-002 and 2026-11-04 CP-003 authorizations remain valid for their original scopes only.
 - Never claim a feature works, a test passed, a build succeeded, or a device is supported without direct evidence from repository state or test output. Green CI does not substitute for physical two-device interoperability.
-- Any extension beyond the CP-CHAT-002 scope needs a separate explicit product-owner decision.
+- Any extension beyond an explicitly authorized milestone scope needs a separate product-owner decision. CP-CHAT-003 is separately authorized only on its dedicated branch and does not expand CP-CHAT-002 or CP-004.
 
 The product owner's explicit, most recent decisions take precedence over stale planning-only wording in older documentation. Update the relevant checkpoint or ADR when a decision or verified implementation state changes.
+
+## 1.1 CP-CHAT-003 implementation status — 2026-11-29
+
+- Active branch: `feature/cp-chat-003-bidirectional-attachments`. This is a one-to-one in-chat attachment milestone, not group transfer.
+- The implementation branch now contains a session-scoped bidirectional transfer coordinator, a peer-session supervisor for the CHAT and FILE_TRANSFER child leases, a single FILE_TRANSFER inbound router, automatic v4 offer/item acceptance inside the authenticated session grant, native Photo Picker and system document picker actions in the chat composer, and inline incoming/outgoing progress cards.
+- `TransferFrameCodec.write` encodes a complete frame and submits it in one output-stream write call. A unit test verifies that contract, and a multiplexer test was added for two concurrent file-frame producers writing 128 uniquely identified frames through the same logical channel. These new tests have not yet been validated on the exact new branch head.
+- Outbound transfer orchestration runs on `Dispatchers.IO`; do not move provider I/O or protocol processing onto Main.
+- The branch is not validated yet. Exact-head CI, storage/URI test expansion, persisted attachment metadata/history, accessibility/large-font/RTL review, and physical-device simultaneous-transfer tests remain mandatory. Keep CP-CHAT-003 `IN_PROGRESS` until those gates are supported by evidence.
+- Never recreate a failed FILE_TRANSFER router or reset its replay registry inside the same authenticated session. Keep text chat available after a file-channel-only failure where safe; recreate file service only after a new authenticated session.
 
 ## 2. Confirmed product definition
 
@@ -74,7 +85,7 @@ Apply these principles to every design and code review:
 
 1. Correctness before speed. A fast transfer that silently corrupts or loses a file is a release blocker.
 2. Security by design. Discovery is not authentication; being on the same Wi-Fi network does not make a peer trusted.
-3. User consent. The sender chooses what to send and the receiver explicitly accepts incoming transfers. Installation is a separate user-controlled action.
+3. User consent. The sender chooses what to send. For CP-CHAT-003 one-to-one attachments, the receiver's explicit acceptance of the authenticated peer session grants automatic reception only for that session; no additional per-file/per-batch prompt is allowed. Other transfer flows retain their own approved consent gates. Installation is a separate user-controlled action.
 4. Offline by default. The core workflow must not require accounts, cloud storage, analytics, or a remote relay.
 5. Bounded resource use. Never load an entire large file into RAM. Bound queues, sockets, buffers, retries, and concurrent work.
 6. Recoverable operations. Persist enough durable state to detect incomplete transfers and resume safely.

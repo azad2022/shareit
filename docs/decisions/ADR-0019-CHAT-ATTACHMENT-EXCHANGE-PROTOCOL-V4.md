@@ -61,3 +61,14 @@ Introduce **chat attachment protocol version 4** using the existing authenticate
 ## Acceptance tests
 
 Require tests for v4 one-item and multi-item manifests; v3 minimum-two-item compatibility; simultaneous one-outbound/one-inbound batches; frame interleaving and correlation; one-reader ownership; complete-frame writer serialization; unknown/duplicate/replayed batch IDs including replay after route closure; the 1,024-ID session quota; wrong session/version; malformed/out-of-order frames; route and buffer limits; auto-reception only with an active session grant; cancellation and failure isolation; low storage/quota; and digest-verified publication.
+
+
+## Implementation note — 2026-11-29
+
+The first CP-CHAT-003 implementation slice uses the existing CHAT and FILE_TRANSFER child leases from one authenticated multiplexer session:
+
+- `ChatPeerSessionSupervisor` starts the independent CHAT message service and FILE_TRANSFER route service together. The parent mux remains the sole TLS reader/writer.
+- `BatchTransferFrameRouter` dispatches all inbound v4 frames to a batch route by session/batch ID. Its incoming offer callback is suspendable and runs in the router's route coroutine; it does not create a second stream reader.
+- `ChatAttachmentSessionCoordinator` automatically accepts an offer and all valid manifest items only while that per-session coordinator exists; it enforces bounded outgoing queueing and independent per-item status.
+- `TransferFrameCodec.write` emits the entire encoded frame in one output-stream write call. A unit test verifies that contract, and a multiplexer test was added for two concurrent file-frame producers writing 128 uniquely identified frames through the same logical channel.
+- These tests are added but not yet executed successfully on the exact new head. This note does not mark the protocol or checkpoint PASSED. Persistent attachment metadata and physical-device validation remain outstanding.

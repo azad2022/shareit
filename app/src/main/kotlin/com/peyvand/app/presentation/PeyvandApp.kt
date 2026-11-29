@@ -22,8 +22,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,16 +42,11 @@ import com.peyvand.app.presentation.chat.ChatViewModel
 import com.peyvand.app.presentation.chat.NearbyChatHubScreen
 import com.peyvand.app.presentation.connection.PeerConnectionViewModel
 import com.peyvand.app.presentation.discovery.DeviceDiscoveryViewModel
-import com.peyvand.app.presentation.files.FileSelectionScreen
-import com.peyvand.app.presentation.files.ShareSelectionViewModel
 import com.peyvand.app.presentation.home.DeviceDiscoveryScreen
 import com.peyvand.app.presentation.language.LanguageSelectionScreen
 import com.peyvand.app.presentation.network.NetworkEnvironmentViewModel
-import com.peyvand.app.presentation.transfer.FileTransferSessionScreen
-import com.peyvand.app.presentation.transfer.FileTransferViewModel
-import com.peyvand.core.domain.connection.PeerConnectionStatus
-import com.peyvand.core.domain.connection.SecureSessionStatus
 import com.peyvand.core.domain.discovery.DiscoveryRole
+import com.peyvand.core.domain.connection.SecureSessionStatus
 import com.peyvand.core.domain.chat.PeerIdentityId
 
 private enum class HomeDestination {
@@ -60,9 +55,6 @@ private enum class HomeDestination {
     CHAT_FIND_DEVICE,
     CHAT_PREPARE_TO_BE_FOUND,
     CHAT_CONVERSATION,
-    CHAT_ATTACHMENT_SELECTION,
-    CHAT_ATTACHMENT_SEND,
-    CHAT_ATTACHMENT_RECEIVE,
     ACTIVITY,
 }
 
@@ -71,29 +63,17 @@ fun PeyvandApp(
     languageViewModel: MainViewModel,
     discoveryViewModel: DeviceDiscoveryViewModel,
     networkEnvironmentViewModel: NetworkEnvironmentViewModel,
-    shareSelectionViewModel: ShareSelectionViewModel,
     peerConnectionViewModel: PeerConnectionViewModel,
-    fileTransferViewModel: FileTransferViewModel,
     chatViewModel: ChatViewModel,
 ) {
     val uiState by languageViewModel.uiState.collectAsStateWithLifecycle()
-    val connectionState by peerConnectionViewModel.state.collectAsStateWithLifecycle()
-    val secureSession by peerConnectionViewModel.secureSession.collectAsStateWithLifecycle()
-    val selectionState by shareSelectionViewModel.state.collectAsStateWithLifecycle()
     val chatHomeState by chatViewModel.homeUiState.collectAsStateWithLifecycle()
     val conversationState by chatViewModel.conversationUiState.collectAsStateWithLifecycle()
-    val selectedItems = selectionState.selectedItems.values.toList()
+    val secureSession by peerConnectionViewModel.secureSession.collectAsStateWithLifecycle()
     var destination by rememberSaveable { mutableStateOf(HomeDestination.HOME) }
     var selectedChatPeerFingerprint by rememberSaveable { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(
-        destination,
-        secureSession.status,
-        secureSession.peerIdentityId,
-        connectionState.status,
-        connectionState.locallyInitiated,
-        selectedItems,
-    ) {
+    LaunchedEffect(destination, secureSession.status, secureSession.peerIdentityId) {
         val isChatDiscoveryRoute =
             destination == HomeDestination.CHAT_FIND_DEVICE ||
                 destination == HomeDestination.CHAT_PREPARE_TO_BE_FOUND
@@ -103,17 +83,6 @@ fun PeyvandApp(
                 selectedChatPeerFingerprint = authenticatedPeer.sha256Fingerprint
                 destination = HomeDestination.CHAT_CONVERSATION
             }
-        }
-        if (
-            (destination == HomeDestination.CHAT_ATTACHMENT_SEND ||
-                destination == HomeDestination.CHAT_ATTACHMENT_RECEIVE) &&
-            secureSession.status == SecureSessionStatus.AUTHENTICATED &&
-            connectionState.status == PeerConnectionStatus.GROUP_FORMED
-        ) {
-            fileTransferViewModel.prepareSession(
-                isSender = destination == HomeDestination.CHAT_ATTACHMENT_SEND,
-                selectedItems = selectedItems,
-            )
         }
     }
 
@@ -140,20 +109,6 @@ fun PeyvandApp(
                 selectedChatPeerFingerprint = null
                 chatViewModel.clearConversationSelection()
                 destination = HomeDestination.HOME
-            }
-
-            HomeDestination.CHAT_ATTACHMENT_SELECTION -> {
-                destination = HomeDestination.CHAT_CONVERSATION
-            }
-
-            HomeDestination.CHAT_ATTACHMENT_SEND,
-            HomeDestination.CHAT_ATTACHMENT_RECEIVE,
-            -> {
-                fileTransferViewModel.cancelTransfer()
-                fileTransferViewModel.leaveSession()
-                shareSelectionViewModel.clearSelection()
-                // Release only the FILE_TRANSFER logical channel. The chat channel stays alive.
-                destination = HomeDestination.CHAT_CONVERSATION
             }
 
             HomeDestination.CHAT_FIND_DEVICE,
@@ -246,33 +201,15 @@ fun PeyvandApp(
                         destination = HomeDestination.HOME
                     },
                     onConnect = { destination = HomeDestination.NEARBY_HUB },
-                    onSendAttachment = {
-                        shareSelectionViewModel.clearSelection()
-                        destination = HomeDestination.CHAT_ATTACHMENT_SELECTION
+                    onDisconnect = {
+                        chatViewModel.disconnectCurrentPeer()
+                        selectedChatPeerFingerprint = null
+                        chatViewModel.clearConversationSelection()
+                        destination = HomeDestination.HOME
                     },
-                    onPrepareReceive = {
-                        shareSelectionViewModel.clearSelection()
-                        destination = HomeDestination.CHAT_ATTACHMENT_RECEIVE
-                    },
+                    onSendAttachments = chatViewModel::sendAttachments,
+                    onCancelAttachment = chatViewModel::cancelAttachment,
                     onSendMessage = chatViewModel::sendMessage,
-                )
-
-                HomeDestination.CHAT_ATTACHMENT_SELECTION -> FileSelectionScreen(
-                    viewModel = shareSelectionViewModel,
-                    selectionMode = true,
-                    onBack = { destination = HomeDestination.CHAT_CONVERSATION },
-                    onContinue = { destination = HomeDestination.CHAT_ATTACHMENT_SEND },
-                )
-
-                HomeDestination.CHAT_ATTACHMENT_SEND,
-                HomeDestination.CHAT_ATTACHMENT_RECEIVE,
-                -> FileTransferSessionScreen(
-                    viewModel = fileTransferViewModel,
-                    onBack = {
-                        fileTransferViewModel.leaveSession()
-                        shareSelectionViewModel.clearSelection()
-                        destination = HomeDestination.CHAT_CONVERSATION
-                    },
                 )
 
                 HomeDestination.ACTIVITY -> TransferActivityScreen(

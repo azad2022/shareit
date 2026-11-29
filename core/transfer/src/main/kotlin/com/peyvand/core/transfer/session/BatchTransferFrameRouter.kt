@@ -34,7 +34,7 @@ internal enum class BatchRouteDirection { OUTGOING, INCOMING }
 internal class BatchTransferFrameRouter(
     private val channel: AuthenticatedPeerChannel,
     private val scope: CoroutineScope,
-    private val onIncomingOffer: (RoutedBatchChannel, TransferFrame) -> Unit,
+    private val onIncomingOffer: suspend (RoutedBatchChannel, TransferFrame) -> Unit,
     private val onFailure: (Throwable) -> Unit = {},
 ) : AutoCloseable {
 
