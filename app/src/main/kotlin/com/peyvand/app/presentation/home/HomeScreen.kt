@@ -568,6 +568,12 @@ fun DeviceDiscoveryScreen(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
                         )
+                        Text(
+                            text = stringResource(R.string.secure_session_receive_consent),
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         OutlinedButton(
                             onClick = peerConnectionViewModel::approvePairing,
                             modifier = Modifier.fillMaxWidth(),
