@@ -150,9 +150,19 @@ class AuthenticatedPeerChannelMultiplexerTest {
 
     @Test
     fun `concurrent file writers keep every protocol frame atomic`() {
-        val pair = createPair()
-        val writer = pair.first.openChannel(AuthenticatedPeerChannelPurpose.FILE_TRANSFER)!!
-        val reader = pair.second.openChannel(AuthenticatedPeerChannelPurpose.FILE_TRANSFER)!!
+        val capturedOutput = java.io.ByteArrayOutputStream()
+        val blockingInput = PipedInputStream()
+        val peerOutput = PipedOutputStream(blockingInput)
+        val multiplexer = AuthenticatedPeerChannelMultiplexer(
+            sessionId = sessionId,
+            socketInput = blockingInput,
+            socketOutput = capturedOutput,
+            closeUnderlying = {
+                runCatching { peerOutput.close() }
+                runCatching { blockingInput.close() }
+            },
+        )
+        val writer = multiplexer.openChannel(AuthenticatedPeerChannelPurpose.FILE_TRANSFER)!!
         val writersReady = CountDownLatch(2)
         val start = CountDownLatch(1)
         val failure = AtomicReference<Throwable?>()
@@ -190,34 +200,38 @@ class AuthenticatedPeerChannelMultiplexerTest {
             }
         }
 
-        assertTrue(writersReady.await(3, TimeUnit.SECONDS))
-        start.countDown()
-        threads.forEach { it.join(5_000) }
-        assertTrue("Both concurrent writers should finish.", threads.none { it.isAlive })
-        failure.get()?.let { throw AssertionError("A concurrent writer failed.", it) }
+        try {
+            assertTrue(writersReady.await(3, TimeUnit.SECONDS))
+            start.countDown()
+            threads.forEach { it.join(5_000) }
+            assertTrue("Both concurrent writers should finish.", threads.none { it.isAlive })
+            failure.get()?.let { throw AssertionError("A concurrent writer failed.", it) }
 
-        val received = HashSet<Pair<Long, Long>>(expectedFrameCount)
-        repeat(expectedFrameCount) {
-            val frame = TransferFrameCodec.read(reader.inputStream)
-            assertNotNull(frame)
-            assertEquals(TransferFrameCodec.CHAT_ATTACHMENT_PROTOCOL_VERSION, frame!!.protocolVersion)
-            assertEquals(TransferFrameType.BATCH_OFFER, frame.type)
-            assertEquals(sessionId, frame.sessionId)
-            val payload = frame.payloadBytes()
-            assertEquals(16, payload.size)
-            val decoded = ByteBuffer.wrap(payload)
-            val writerId = decoded.long
-            val sequence = decoded.long
-            assertTrue(writerId in 0L..1L)
-            assertTrue(sequence in 0L until framesPerWriter.toLong())
-            assertTrue("Duplicate or corrupted frame identity.", received.add(writerId to sequence))
+            val received = HashSet<Pair<Long, Long>>(expectedFrameCount)
+            val capturedInput = java.io.ByteArrayInputStream(capturedOutput.toByteArray())
+            repeat(expectedFrameCount) {
+                val frame = TransferFrameCodec.read(capturedInput)
+                assertNotNull(frame)
+                assertEquals(TransferFrameCodec.CHAT_ATTACHMENT_PROTOCOL_VERSION, frame!!.protocolVersion)
+                assertEquals(TransferFrameType.BATCH_OFFER, frame.type)
+                assertEquals(sessionId, frame.sessionId)
+                val payload = frame.payloadBytes()
+                assertEquals(16, payload.size)
+                val decoded = ByteBuffer.wrap(payload)
+                val decodedWriterId = decoded.long
+                val sequence = decoded.long
+                assertTrue(decodedWriterId in 0L..1L)
+                assertTrue(sequence in 0L until framesPerWriter.toLong())
+                assertTrue(
+                    "Duplicate or corrupted frame identity.",
+                    received.add(decodedWriterId to sequence),
+                )
+            }
+            assertEquals(expectedFrameCount, received.size)
+        } finally {
+            writer.close()
+            multiplexer.close()
         }
-        assertEquals(expectedFrameCount, received.size)
-
-        writer.close()
-        reader.close()
-        pair.first.close()
-        pair.second.close()
     }
 
     private data class PairOfMultiplexers(
