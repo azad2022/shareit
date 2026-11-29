@@ -45,6 +45,7 @@ internal fun PeyvandChatIcon(
         val h = size.height
         val stroke = size.minDimension * 0.085f
         val center = Offset(w * 0.5f, h * 0.5f)
+        val isRtl = layoutDirection == LayoutDirection.Rtl
 
         fun line(from: Offset, to: Offset, width: Float = stroke) {
             drawLine(tint, from, to, strokeWidth = width, cap = StrokeCap.Round)
@@ -61,7 +62,7 @@ internal fun PeyvandChatIcon(
 
         withTransform({
             if (
-                layoutDirection == LayoutDirection.Rtl &&
+                isRtl &&
                 (type == PeyvandChatIconType.BACK || type == PeyvandChatIconType.SEND)
             ) {
                 scale(scaleX = -1f, scaleY = 1f, pivot = center)
