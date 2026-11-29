@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -66,6 +67,7 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatConversationScreen(
     state: ChatConversationUiState,
@@ -492,6 +494,8 @@ private fun conversationStatusMessage(state: ChatConversationUiState): String? {
         ChatUiNotice.ATTACHMENT_SELECTION_LIMIT ->
             stringResource(R.string.chat_notice_attachment_limit)
         null -> when {
+            state.isAttachmentQueueFull ->
+                stringResource(R.string.chat_notice_attachment_queue_full)
             !state.isConnected -> stringResource(R.string.chat_offline_banner)
             state.pendingOutboxCount > 0 && state.isSyncChannelReady ->
                 stringResource(R.string.chat_pending_count, state.pendingOutboxCount)
