@@ -97,16 +97,7 @@ fun ChatHomeScreen(
                     )
                 }
             }
-            val nearbyDescription = stringResource(R.string.chat_accessibility_nearby)
-            IconButton(
-                onClick = onOpenNearby,
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(ChatPaleBlue, CircleShape)
-                    .semantics { contentDescription = nearbyDescription },
-            ) {
-                PeyvandChatIcon(PeyvandChatIconType.ADD, ChatBlue)
-            }
+
         }
 
         Column(
