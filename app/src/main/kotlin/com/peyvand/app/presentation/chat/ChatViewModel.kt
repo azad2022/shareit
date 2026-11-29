@@ -333,7 +333,7 @@ class ChatViewModel(
         val identityId = selectedPeer.value ?: return
         ensureCoordinatorFor(identityId)
         val session = synchronized(sessionLock) {
-            activePeerSession.takeIf {
+            activePeerSession?.takeIf {
                 activePeerSessionPeer == identityId && it.attachmentState.value.isReady
             }
         } ?: run {
