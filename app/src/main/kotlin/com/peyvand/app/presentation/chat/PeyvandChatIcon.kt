@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /**
@@ -57,7 +59,15 @@ internal fun PeyvandChatIcon(
             )
         }
 
-        when (type) {
+        withTransform({
+            if (
+                layoutDirection == LayoutDirection.Rtl &&
+                (type == PeyvandChatIconType.BACK || type == PeyvandChatIconType.SEND)
+            ) {
+                scale(scaleX = -1f, scaleY = 1f, pivot = center)
+            }
+        }) {
+            when (type) {
             PeyvandChatIconType.BACK -> {
                 line(Offset(w * 0.78f, h * 0.5f), Offset(w * 0.22f, h * 0.5f))
                 line(Offset(w * 0.22f, h * 0.5f), Offset(w * 0.48f, h * 0.23f))
@@ -193,6 +203,7 @@ internal fun PeyvandChatIcon(
                 line(Offset(w * 0.5f, h * 0.72f), Offset(w * 0.26f, h * 0.48f))
                 line(Offset(w * 0.5f, h * 0.72f), Offset(w * 0.74f, h * 0.48f))
                 line(Offset(w * 0.2f, h * 0.88f), Offset(w * 0.8f, h * 0.88f))
+            }
             }
         }
     }
