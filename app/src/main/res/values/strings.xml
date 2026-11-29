@@ -318,4 +318,29 @@
     <string name="chat_find_discovery_subtitle">دستگاه نزدیک را انتخاب کنید. پس از اتصال، هر دو طرف باید کد امنیتی یکسان را تأیید کنند.</string>
     <string name="chat_ready_discovery_title">آماده اتصال برای گفتگو</string>
     <string name="chat_ready_discovery_subtitle">این دستگاه را برای شناسایی توسط مخاطب موردنظر آماده کنید و درخواست احراز هویت را بررسی کنید.</string>
+
+    <!-- Session-scoped, bidirectional in-chat file exchange -->
+    <string name="chat_disconnect">قطع اتصال</string>
+    <string name="chat_attachment_channel_loading">در حال آماده‌سازی امنِ ارسال و دریافت فایل…</string>
+    <string name="chat_status_connected_file_ready">متصل؛ ارسال و دریافت فایل آماده است</string>
+    <string name="chat_attachment_channel_failed">چت متصل است، اما انتقال فایل در این نشست در دسترس نیست؛ اتصال را دوباره برقرار کنید.</string>
+    <string name="chat_attachment_picker_title">افزودن پیوست</string>
+    <string name="chat_attachment_photos_videos">عکس‌ها و ویدیوها</string>
+    <string name="chat_attachment_files">فایل‌ها، موسیقی و APK</string>
+    <string name="chat_attachment_queued">در صف ارسال</string>
+    <string name="chat_attachment_sending">در حال ارسال</string>
+    <string name="chat_attachment_receiving">در حال دریافت</string>
+    <string name="chat_attachment_verifying">در حال بررسی سلامت فایل</string>
+    <string name="chat_attachment_saving">در حال ذخیره‌سازی</string>
+    <string name="chat_attachment_cancelling">در حال لغو انتقال</string>
+    <string name="chat_attachment_sent">ارسال و تأیید شد</string>
+    <string name="chat_attachment_saved">دریافت و ذخیره شد</string>
+    <string name="chat_attachment_failed">انتقال ناموفق بود</string>
+    <string name="chat_attachment_cancelled">انتقال لغو شد</string>
+    <string name="chat_attachment_interrupted">اتصال قطع شد؛ انتقال کامل نشد</string>
+    <string name="chat_attachment_cancel">لغو</string>
+    <string name="chat_notice_file_channel_unavailable">کانال انتقال فایل آماده نیست. اتصال مستقیم را بررسی و دوباره تلاش کنید.</string>
+    <string name="chat_notice_attachment_source_unavailable">به یکی از فایل‌های انتخاب‌شده دسترسی نداریم. فایل را دوباره از فایل‌گزین Android انتخاب کنید.</string>
+    <string name="chat_notice_attachment_queue_full">صف انتقال پر است. پس از پایان انتقال‌های جاری دوباره تلاش کنید.</string>
+    <string name="chat_notice_attachment_limit">در هر نوبت حداکثر ۳۲ فایل می‌توانید انتخاب کنید.</string>
 </resources>

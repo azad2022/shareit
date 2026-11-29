@@ -1,7 +1,9 @@
 package com.peyvand.app.presentation.chat
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,63 +11,62 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.text.style.TextOverflow
 import com.peyvand.app.R
 import com.peyvand.core.designsystem.theme.PeyvandColors
 import com.peyvand.core.domain.chat.ChatMessage
 import com.peyvand.core.domain.chat.ChatMessageDeliveryState
 import com.peyvand.core.domain.chat.ChatMessageDirection
+import com.peyvand.core.transfer.session.ChatAttachmentDirection
+import com.peyvand.core.transfer.session.ChatAttachmentStatus
+import com.peyvand.core.transfer.session.ChatAttachmentTransfer
 import java.text.DateFormat
-import java.util.Calendar
 import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 @Composable
@@ -73,33 +74,47 @@ fun ChatConversationScreen(
     state: ChatConversationUiState,
     onBack: () -> Unit,
     onConnect: () -> Unit,
-    onSendAttachment: () -> Unit,
-    onPrepareReceive: () -> Unit,
+    onDisconnect: () -> Unit,
+    onSendAttachments: (List<String>) -> Unit,
+    onCancelAttachment: (String) -> Unit,
     onSendMessage: suspend (String) -> ChatSendResult,
 ) {
-    val peer = state.peer
-    var draft by rememberSaveable(peer?.identityId?.sha256Fingerprint) { mutableStateOf("") }
-    var attachmentMenuExpanded by remember { mutableStateOf(false) }
-    var emojiMenuExpanded by remember { mutableStateOf(false) }
+    var draft by rememberSaveable(state.peer?.identityId?.sha256Fingerprint) {
+        mutableStateOf("")
+    }
+    var attachmentPickerOpen by rememberSaveable { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    val voiceCallDescription = stringResource(R.string.chat_accessibility_voice_call)
-    val videoCallDescription = stringResource(R.string.chat_accessibility_video_call)
+    val backDescription = stringResource(R.string.action_back)
     val attachmentDescription = stringResource(R.string.chat_accessibility_attachment)
-    val emojiDescription = stringResource(R.string.chat_accessibility_emoji)
     val sendDescription = stringResource(R.string.chat_accessibility_send)
-    val verifiedPeerDescription = stringResource(R.string.chat_accessibility_verified_peer)
 
-    LaunchedEffect(state.messages.lastOrNull()?.id) {
-        if (state.messages.isNotEmpty()) {
-            // Date separators are rendered inside each message item, not as separate
-            // LazyColumn entries. Follow new messages only while the reader is near the end.
-            val lastMessageItemIndex = state.messages.lastIndex
-            val lastVisibleItemIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            if (lastVisibleItemIndex < 0 || lastVisibleItemIndex >= lastMessageItemIndex - 1) {
-                listState.animateScrollToItem(lastMessageItemIndex)
-            }
+    val photosPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = MAX_ATTACHMENTS_PER_SELECTION),
+    ) { uris ->
+        if (uris.isNotEmpty()) onSendAttachments(uris.map { it.toString() })
+    }
+
+    val documentsPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isNotEmpty()) onSendAttachments(uris.map { it.toString() })
+    }
+
+    val timeline = remember(state.messages, state.attachmentTransfers) {
+        buildList<TimelineEntry> {
+            state.messages.forEach { add(TimelineEntry.MessageEntry(it)) }
+            state.attachmentTransfers.forEach { add(TimelineEntry.AttachmentEntry(it)) }
+        }.sortedWith(
+            compareBy<TimelineEntry> { it.createdAtEpochMillis }
+                .thenBy { if (it is TimelineEntry.MessageEntry) 0 else 1 },
+        )
+    }
+
+    LaunchedEffect(timeline.lastOrNull()?.key) {
+        if (timeline.isNotEmpty()) {
+            listState.animateScrollToItem(timeline.lastIndex)
         }
     }
 
@@ -121,123 +136,121 @@ fun ChatConversationScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ChatCanvas)
-            .windowInsetsPadding(WindowInsets.statusBars)
+            .background(PeyvandColors.Background)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .imePadding(),
     ) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.White)
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.White)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.semantics {
+                    contentDescription = backDescription
+                },
             ) {
-                IconButton(onClick = onBack) {
-                    PeyvandChatIcon(PeyvandChatIconType.BACK, PeyvandColors.OnSurface, Modifier.size(24.dp))
-                }
-                PeerAvatar(
-                    label = peer?.displayName.orEmpty(),
-                    modifier = Modifier.size(43.dp),
+                Text("›", fontSize = 30.sp, color = PeyvandColors.OnSurface)
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .background(PeyvandColors.PrimaryBlueContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = state.peer?.displayName?.firstOrNull()?.uppercase() ?: "•",
+                    color = PeyvandColors.PrimaryBlue,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                 )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = peer?.displayName ?: stringResource(R.string.chat_conversation_title),
-                                color = PeyvandColors.OnSurface,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                            )
-                            if (peer != null) {
-                                PeyvandChatIcon(
-                                    PeyvandChatIconType.VERIFIED,
-                                    ChatBlue,
-                                    Modifier.size(17.dp).semantics {
-                                        contentDescription = verifiedPeerDescription
-                                    },
-                                )
-                            }
-                        }
-                        Text(
-                            text = when {
-                                state.isConnected -> stringResource(R.string.chat_status_connected)
-                                state.isConnectedToDifferentPeer ->
-                                    stringResource(R.string.chat_status_other_peer_connected)
-                                else -> stringResource(R.string.chat_status_not_connected)
-                            },
-                            color = if (state.isConnected) PeyvandColors.Success else ChatMuted,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                IconButton(
-                    enabled = false,
-                    onClick = {},
-                    modifier = Modifier.semantics {
-                        contentDescription = voiceCallDescription
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = state.peer?.displayName ?: stringResource(R.string.chat_conversation_title),
+                    color = PeyvandColors.OnSurface,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = when {
+                        state.isConnected && state.isFileTransferReady ->
+                            stringResource(R.string.chat_status_connected_file_ready)
+                        state.isConnected && state.isFileTransferFailed ->
+                            stringResource(R.string.chat_attachment_channel_failed)
+                        state.isConnected ->
+                            stringResource(R.string.chat_attachment_channel_loading)
+                        state.isConnectedToDifferentPeer ->
+                            stringResource(R.string.chat_status_other_peer_connected)
+                        else ->
+                            stringResource(R.string.chat_status_not_connected)
                     },
-                ) { PeyvandChatIcon(PeyvandChatIconType.VOICE_CALL, PeyvandColors.Outline, Modifier.size(22.dp)) }
-                IconButton(
-                    enabled = false,
-                    onClick = {},
-                    modifier = Modifier.semantics {
-                        contentDescription = videoCallDescription
+                    color = if (state.isConnected && state.isFileTransferReady && !state.isAttachmentQueueFull) {
+                        PeyvandColors.Success
+                    } else {
+                        PeyvandColors.OnSurfaceVariant
                     },
-                ) { PeyvandChatIcon(PeyvandChatIconType.VIDEO_CALL, PeyvandColors.Outline, Modifier.size(22.dp)) }
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                )
+            }
+
+            TextButton(
+                onClick = onDisconnect,
+                enabled = state.isConnected,
+                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.chat_disconnect),
+                    color = if (state.isConnected) PeyvandColors.PrimaryBlue else PeyvandColors.OnSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
         }
 
         if (!state.isConnected) {
             Surface(
-                color = if (state.isConnectedToDifferentPeer) PeyvandColors.SurfaceVariant else PeyvandColors.PrimaryBlueContainer,
                 modifier = Modifier.fillMaxWidth(),
+                color = PeyvandColors.PrimaryBlueContainer,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = if (state.isConnectedToDifferentPeer) {
-                            stringResource(R.string.chat_other_peer_active)
-                        } else {
-                            stringResource(R.string.chat_offline_banner)
-                        },
+                        text = stringResource(R.string.chat_offline_banner),
                         modifier = Modifier.weight(1f),
-                        color = if (state.isConnectedToDifferentPeer) PeyvandColors.Warning else PeyvandColors.OnPrimaryBlueContainer,
+                        color = PeyvandColors.OnSurface,
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    TextButton(
-                        onClick = onConnect,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.chat_connect_action),
-                            color = ChatBlue,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
+                    TextButton(onClick = onConnect) {
+                        Text(stringResource(R.string.chat_connect_action))
                     }
                 }
             }
-        } else if (state.pendingOutboxCount > 0 && state.isSyncChannelReady) {
+        }
+
+        if (state.pendingOutboxCount > 0 && state.isSyncChannelReady) {
             Text(
                 text = stringResource(R.string.chat_pending_count, state.pendingOutboxCount),
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(PeyvandColors.PrimaryBlueContainer)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                color = PeyvandColors.OnPrimaryBlueContainer,
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                color = PeyvandColors.OnSurface,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -247,31 +260,28 @@ fun ChatConversationScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            PeyvandChatWallpaper(Modifier.fillMaxSize())
-            if (state.messages.isEmpty()) {
-                ChatConversationEmptyCard(Modifier.align(Alignment.Center))
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 12.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp),
-                ) {
-                    itemsIndexed(
-                        items = state.messages,
-                        key = { _, message -> message.id.value },
-                    ) { index, message ->
-                        val previous = state.messages.getOrNull(index - 1)
-                        if (previous == null ||
-                            !isSameLocalCalendarDay(
-                                previous.createdAtEpochMillis,
-                                message.createdAtEpochMillis,
-                            )
-                        ) {
-                            ChatDateSeparator(message.createdAtEpochMillis)
-                        }
-                        ChatMessageBubble(message)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (timeline.isEmpty()) {
+                    item(key = "empty-conversation") {
+                        EmptyConversationMessage()
+                    }
+                }
+                items(
+                    items = timeline,
+                    key = TimelineEntry::key,
+                ) { entry ->
+                    when (entry) {
+                        is TimelineEntry.MessageEntry -> MessageBubble(entry.message)
+                        is TimelineEntry.AttachmentEntry -> AttachmentBubble(
+                            transfer = entry.transfer,
+                            onCancel = { onCancelAttachment(entry.transfer.id) },
+                        )
                     }
                 }
             }
@@ -289,230 +299,242 @@ fun ChatConversationScreen(
                     stringResource(R.string.chat_notice_session_unavailable)
                 ChatUiNotice.PEER_IDENTITY_CHANGED ->
                     stringResource(R.string.chat_notice_identity_changed)
+                ChatUiNotice.FILE_CHANNEL_UNAVAILABLE ->
+                    stringResource(R.string.chat_notice_file_channel_unavailable)
+                ChatUiNotice.ATTACHMENT_SOURCE_UNAVAILABLE ->
+                    stringResource(R.string.chat_notice_attachment_source_unavailable)
+                ChatUiNotice.ATTACHMENT_QUEUE_FULL ->
+                    stringResource(R.string.chat_notice_attachment_queue_full)
+                ChatUiNotice.ATTACHMENT_SELECTION_LIMIT ->
+                    stringResource(R.string.chat_notice_attachment_limit)
             }
             Text(
                 text = noticeText,
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(PeyvandColors.SurfaceVariant)
-                    .padding(horizontal = 16.dp, vertical = 7.dp),
-                color = PeyvandColors.Warning,
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                color = PeyvandColors.OnSurface,
                 style = MaterialTheme.typography.labelSmall,
             )
         }
 
         Surface(
             color = Color.White,
-            shadowElevation = 8.dp,
+            shadowElevation = 6.dp,
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 10.dp, vertical = 9.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                if (emojiMenuExpanded) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf("🙂", "😄", "❤️", "👍", "🙏", "🌱").forEach { emoji ->
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        draft += emoji
-                                        emojiMenuExpanded = false
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(emoji, fontSize = 22.sp)
-                            }
-                        }
-                    }
-                }
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        IconButton(
-                            onClick = { emojiMenuExpanded = !emojiMenuExpanded },
-                            modifier = Modifier.semantics {
-                                contentDescription = emojiDescription
+                IconButton(
+                    onClick = { attachmentPickerOpen = true },
+                    enabled = state.isConnected && state.isFileTransferReady && !state.isAttachmentQueueFull,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(
+                            color = if (state.isConnected && state.isFileTransferReady) {
+                                PeyvandColors.PrimaryBlueContainer
+                            } else {
+                                PeyvandColors.SurfaceVariant
                             },
-                        ) {
-                            PeyvandChatIcon(PeyvandChatIconType.EMOJI, ChatMuted, Modifier.size(24.dp))
-                        }
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                            OutlinedTextField(
-                                value = draft,
-                                onValueChange = { draft = it },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(bottom = 2.dp),
-                                placeholder = {
-                                    Text(stringResource(R.string.chat_composer_placeholder))
-                                },
-                                shape = RoundedCornerShape(22.dp),
-                                minLines = 1,
-                                maxLines = 4,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                keyboardActions = KeyboardActions(onSend = { submitDraft() }),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    unfocusedContainerColor = PeyvandColors.Background,
-                                    focusedContainerColor = PeyvandColors.Background,
-                                    unfocusedBorderColor = PeyvandColors.SurfaceVariant,
-                                    focusedBorderColor = PeyvandColors.Outline,
-                                ),
-                            )
-                        }
-                        Box {
-                            IconButton(
-                                onClick = { attachmentMenuExpanded = true },
-                                enabled = state.isConnected,
-                                modifier = Modifier.semantics {
-                                    contentDescription = attachmentDescription
-                                },
-                            ) {
-                                PeyvandChatIcon(PeyvandChatIconType.ATTACHMENT, if (state.isConnected) ChatBlue else ChatMuted, Modifier.size(24.dp))
-                            }
-                            DropdownMenu(
-                                expanded = attachmentMenuExpanded,
-                                onDismissRequest = { attachmentMenuExpanded = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.chat_attach_send)) },
-                                    onClick = {
-                                        attachmentMenuExpanded = false
-                                        onSendAttachment()
-                                    },
-                                    leadingIcon = { PeyvandChatIcon(PeyvandChatIconType.SEND, ChatBlue) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.chat_attach_receive)) },
-                                    onClick = {
-                                        attachmentMenuExpanded = false
-                                        onPrepareReceive()
-                                    },
-                                    leadingIcon = { PeyvandChatIcon(PeyvandChatIconType.RECEIVE, ChatBlue) },
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = ::submitDraft,
-                            enabled = draft.isNotBlank() && !sending,
-                            modifier = Modifier
-                                .padding(bottom = 3.dp)
-                                .size(48.dp)
-                                .background(
-                                    color = if (draft.isNotBlank() && !sending) ChatBlue else PeyvandColors.Outline,
-                                    shape = CircleShape,
-                                )
-                                .semantics {
-                                    contentDescription = sendDescription
-                                },
-                        ) {
-                            PeyvandChatIcon(PeyvandChatIconType.SEND, Color.White, Modifier.size(22.dp))
-                        }
-                    }
+                            shape = CircleShape,
+                        )
+                        .semantics {
+                            contentDescription = attachmentDescription
+                        },
+                ) {
+                    Text(
+                        text = "+",
+                        color = if (state.isConnected && state.isFileTransferReady) {
+                            PeyvandColors.PrimaryBlue
+                        } else {
+                            PeyvandColors.OnSurfaceVariant
+                        },
+                        fontSize = 27.sp,
+                        fontWeight = FontWeight.Normal,
+                    )
+                }
+
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(bottom = 2.dp),
+                    placeholder = {
+                        Text(stringResource(R.string.chat_composer_placeholder))
+                    },
+                    shape = RoundedCornerShape(22.dp),
+                    minLines = 1,
+                    maxLines = 4,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { submitDraft() }),
+                )
+
+                IconButton(
+                    onClick = ::submitDraft,
+                    enabled = draft.isNotBlank() && !sending,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(
+                            color = if (draft.isNotBlank() && !sending) {
+                                PeyvandColors.PrimaryBlue
+                            } else {
+                                PeyvandColors.Outline
+                            },
+                            shape = CircleShape,
+                        )
+                        .semantics {
+                            contentDescription = sendDescription
+                        },
+                ) {
+                    Text(
+                        text = "➤",
+                        color = Color.White,
+                        fontSize = 20.sp,
+                    )
                 }
             }
         }
     }
-}
 
-@Composable
-private fun ChatDateSeparator(timestamp: Long) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 7.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            color = Color.White.copy(alpha = 0.92f),
-            shape = RoundedCornerShape(50),
-            shadowElevation = 1.dp,
-        ) {
-            Text(
-                text = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(timestamp)),
-                modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
-                color = PeyvandColors.OnSurfaceVariant,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Medium,
-            )
-        }
+    if (attachmentPickerOpen) {
+        AlertDialog(
+            onDismissRequest = { attachmentPickerOpen = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.chat_attachment_picker_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = {
+                            attachmentPickerOpen = false
+                            photosPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PeyvandColors.PrimaryBlue,
+                        ),
+                    ) {
+                        Text(stringResource(R.string.chat_attachment_photos_videos))
+                    }
+                    Button(
+                        onClick = {
+                            attachmentPickerOpen = false
+                            documentsPicker.launch(arrayOf("*/*"))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PeyvandColors.PrimaryBlue,
+                        ),
+                    ) {
+                        Text(stringResource(R.string.chat_attachment_files))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { attachmentPickerOpen = false }) {
+                    Text(stringResource(R.string.action_back))
+                }
+            },
+        )
     }
 }
 
-private fun isSameLocalCalendarDay(first: Long, second: Long): Boolean {
-    val firstDay = Calendar.getInstance().apply { timeInMillis = first }
-    val secondDay = Calendar.getInstance().apply { timeInMillis = second }
-    return firstDay.get(Calendar.ERA) == secondDay.get(Calendar.ERA) &&
-        firstDay.get(Calendar.YEAR) == secondDay.get(Calendar.YEAR) &&
-        firstDay.get(Calendar.DAY_OF_YEAR) == secondDay.get(Calendar.DAY_OF_YEAR)
+private sealed interface TimelineEntry {
+    val key: String
+    val createdAtEpochMillis: Long
+
+    data class MessageEntry(val message: ChatMessage) : TimelineEntry {
+        override val key: String = "message:" + message.id.value
+        override val createdAtEpochMillis: Long = message.createdAtEpochMillis
+    }
+
+    data class AttachmentEntry(val transfer: ChatAttachmentTransfer) : TimelineEntry {
+        override val key: String = "attachment:" + transfer.id
+        override val createdAtEpochMillis: Long = transfer.createdAtEpochMillis
+    }
 }
 
 @Composable
-private fun ChatMessageBubble(message: ChatMessage) {
+private fun EmptyConversationMessage() {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 36.dp, horizontal = 20.dp),
+        color = Color.White.copy(alpha = 0.94f),
+        shape = RoundedCornerShape(22.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.chat_empty_conversation_body),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+            color = PeyvandColors.OnSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@Composable
+private fun MessageBubble(message: ChatMessage) {
     val outgoing = message.direction == ChatMessageDirection.OUTGOING
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start,
     ) {
-        Column(
-            modifier = Modifier.widthIn(max = 320.dp),
-            horizontalAlignment = if (outgoing) Alignment.End else Alignment.Start,
+        Surface(
+            modifier = Modifier.widthIn(max = 340.dp),
+            color = if (outgoing) PeyvandColors.PrimaryBlueContainer else Color.White,
+            shape = if (outgoing) {
+                RoundedCornerShape(18.dp, 18.dp, 5.dp, 18.dp)
+            } else {
+                RoundedCornerShape(18.dp, 18.dp, 18.dp, 5.dp)
+            },
+            shadowElevation = 1.dp,
         ) {
-            Surface(
-                color = if (outgoing) PeyvandColors.PrimaryBlueContainer else Color.White,
-                shape = if (outgoing) {
-                    RoundedCornerShape(20.dp, 20.dp, 5.dp, 20.dp)
-                } else {
-                    RoundedCornerShape(20.dp, 20.dp, 20.dp, 5.dp)
-                },
-                shadowElevation = 1.dp,
+            Column(
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                SelectionContainer {
+                    Text(
+                        text = message.body,
+                        color = PeyvandColors.OnSurface,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SelectionContainer {
+                    Text(
+                        text = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(message.createdAtEpochMillis)),
+                        color = PeyvandColors.OnSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    if (outgoing) {
                         Text(
-                            text = message.body,
-                            color = PeyvandColors.OnSurface,
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            formatChatTime(message),
-                            color = ChatMuted,
+                            text = when (message.deliveryState) {
+                                ChatMessageDeliveryState.WAITING_FOR_CONNECTION ->
+                                    stringResource(R.string.chat_message_waiting_short)
+                                ChatMessageDeliveryState.SYNCHRONIZING ->
+                                    stringResource(R.string.chat_message_syncing)
+                                ChatMessageDeliveryState.DELIVERED ->
+                                    stringResource(R.string.chat_message_delivered)
+                                ChatMessageDeliveryState.RECEIVED ->
+                                    stringResource(R.string.chat_message_waiting_short)
+                            },
+                            color = PeyvandColors.OnSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall,
                         )
-                        if (outgoing) {
-                            Text(
-                                text = when (message.deliveryState) {
-                                    ChatMessageDeliveryState.WAITING_FOR_CONNECTION ->
-                                        stringResource(R.string.chat_message_waiting_short)
-                                    ChatMessageDeliveryState.SYNCHRONIZING ->
-                                        stringResource(R.string.chat_message_syncing)
-                                    ChatMessageDeliveryState.DELIVERED ->
-                                        stringResource(R.string.chat_message_delivered)
-                                    ChatMessageDeliveryState.RECEIVED ->
-                                        stringResource(R.string.chat_message_waiting_short)
-                                },
-                                color = if (message.deliveryState == ChatMessageDeliveryState.DELIVERED) {
-                                    PeyvandColors.PrimaryBlue
-                                } else {
-                                    ChatMuted
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
                     }
                 }
             }
@@ -521,33 +543,158 @@ private fun ChatMessageBubble(message: ChatMessage) {
 }
 
 @Composable
-private fun ChatConversationEmptyCard(modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier
-            .padding(horizontal = 34.dp)
-            .widthIn(max = 390.dp),
-        color = PeyvandColors.Surface.copy(alpha = 0.96f),
-        shape = RoundedCornerShape(26.dp),
-        shadowElevation = 3.dp,
+private fun AttachmentBubble(
+    transfer: ChatAttachmentTransfer,
+    onCancel: () -> Unit,
+) {
+    val outgoing = transfer.direction == ChatAttachmentDirection.OUTGOING
+    val statusText = when (transfer.status) {
+        ChatAttachmentStatus.QUEUED -> stringResource(R.string.chat_attachment_queued)
+        ChatAttachmentStatus.SENDING -> stringResource(R.string.chat_attachment_sending)
+        ChatAttachmentStatus.RECEIVING -> stringResource(R.string.chat_attachment_receiving)
+        ChatAttachmentStatus.VERIFYING -> stringResource(R.string.chat_attachment_verifying)
+        ChatAttachmentStatus.SAVING -> stringResource(R.string.chat_attachment_saving)
+        ChatAttachmentStatus.CANCELLING -> stringResource(R.string.chat_attachment_cancelling)
+        ChatAttachmentStatus.COMPLETED -> if (outgoing) {
+            stringResource(R.string.chat_attachment_sent)
+        } else {
+            stringResource(R.string.chat_attachment_saved)
+        }
+        ChatAttachmentStatus.FAILED -> stringResource(R.string.chat_attachment_failed)
+        ChatAttachmentStatus.CANCELLED -> stringResource(R.string.chat_attachment_cancelled)
+        ChatAttachmentStatus.INTERRUPTED -> stringResource(R.string.chat_attachment_interrupted)
+    }
+    val isTerminal = transfer.status in setOf(
+        ChatAttachmentStatus.COMPLETED,
+        ChatAttachmentStatus.FAILED,
+        ChatAttachmentStatus.CANCELLED,
+        ChatAttachmentStatus.INTERRUPTED,
+    )
+    val totalBytes = transfer.totalBytes
+    val fraction = if (totalBytes != null && totalBytes > 0L) {
+        (transfer.transferredBytes.toDouble() / totalBytes.toDouble())
+            .toFloat()
+            .coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start,
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 22.dp, vertical = 26.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        Surface(
+            modifier = Modifier.widthIn(max = 340.dp),
+            color = if (outgoing) PeyvandColors.PrimaryBlueContainer else Color.White,
+            shape = RoundedCornerShape(18.dp),
+            shadowElevation = 1.dp,
         ) {
-            PeyvandConnectionGlyph(Modifier.size(88.dp))
-            Text(
-                stringResource(R.string.chat_empty_conversation_title),
-                color = PeyvandColors.OnSurface,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                stringResource(R.string.chat_empty_conversation_body),
-                color = ChatMuted,
-                style = MaterialTheme.typography.bodyMedium,
-                lineHeight = 24.sp,
-            )
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(PeyvandColors.SurfaceVariant, RoundedCornerShape(11.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = attachmentKind(transfer.mimeType, transfer.displayName),
+                            color = PeyvandColors.PrimaryBlue,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = transfer.displayName,
+                            color = PeyvandColors.OnSurface,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = statusText,
+                            color = if (transfer.status == ChatAttachmentStatus.FAILED) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                PeyvandColors.OnSurfaceVariant
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+
+                if (!isTerminal) {
+                    if (transfer.totalBytes == null) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    } else {
+                        LinearProgressIndicator(
+                            progress = { fraction },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = transfer.totalBytes?.let {
+                            formatBytes(transfer.transferredBytes) + " / " + formatBytes(it)
+                        } ?: formatBytes(transfer.transferredBytes),
+                        modifier = Modifier.weight(1f),
+                        color = PeyvandColors.OnSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    if (!isTerminal) {
+                        TextButton(
+                            onClick = onCancel,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(stringResource(R.string.chat_attachment_cancel))
+                        }
+                    }
+                }
+            }
         }
     }
 }
+
+private fun attachmentKind(mimeType: String, displayName: String): String {
+    val extension = displayName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+    return when {
+        mimeType.startsWith("image/") -> "▧"
+        mimeType.startsWith("video/") -> "▶"
+        mimeType.startsWith("audio/") -> "♫"
+        mimeType == "application/vnd.android.package-archive" || extension == "apk" -> "APK"
+        mimeType.startsWith("text/") || mimeType.contains("pdf") -> "▤"
+        else -> "📎"
+    }
+}
+
+private fun formatBytes(value: Long): String {
+    if (value < 0L) return "—"
+    if (value < 1024L) return value.toString() + " B"
+    val units = arrayOf("KB", "MB", "GB", "TB")
+    var size = value.toDouble()
+    var unitIndex = -1
+    while (size >= 1024.0 && unitIndex < units.lastIndex) {
+        size /= 1024.0
+        unitIndex += 1
+    }
+    return String.format(Locale.ROOT, "%.1f %s", size, units[unitIndex])
+}
+
+private const val MAX_ATTACHMENTS_PER_SELECTION = 32

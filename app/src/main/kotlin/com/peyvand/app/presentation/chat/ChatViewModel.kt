@@ -8,17 +8,23 @@ import com.peyvand.core.domain.chat.ChatRepository
 import com.peyvand.core.domain.chat.PeerIdentityId
 import com.peyvand.core.domain.chat.TrustedPeerIdentity
 import com.peyvand.core.domain.chat.TrustedPeerRepository
+import com.peyvand.core.domain.files.ShareCatalogRepository
+import com.peyvand.core.domain.transfer.TransferFileStorageRepository
 import com.peyvand.core.domain.connection.AuthenticatedPeerChannelPurpose
 import com.peyvand.core.domain.connection.PeerConnectivityRepository
 import com.peyvand.core.domain.connection.SecureSessionStatus
-import com.peyvand.core.transfer.chat.ChatSessionCoordinator
+import com.peyvand.core.transfer.session.ChatAttachmentSessionState
+import com.peyvand.core.transfer.session.ChatPeerSessionSupervisor
+import com.peyvand.core.transfer.session.ChatAttachmentTransfer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -45,6 +51,10 @@ data class ChatConversationUiState(
     val isConnected: Boolean = false,
     val isSyncChannelReady: Boolean = false,
     val isConnectedToDifferentPeer: Boolean = false,
+    val isFileTransferReady: Boolean = false,
+    val isFileTransferFailed: Boolean = false,
+    val isAttachmentQueueFull: Boolean = false,
+    val attachmentTransfers: List<ChatAttachmentTransfer> = emptyList(),
     val notice: ChatUiNotice? = null,
 )
 
@@ -54,6 +64,10 @@ enum class ChatUiNotice {
     MESSAGE_QUEUE_FULL,
     SECURE_SESSION_UNAVAILABLE,
     PEER_IDENTITY_CHANGED,
+    FILE_CHANNEL_UNAVAILABLE,
+    ATTACHMENT_SOURCE_UNAVAILABLE,
+    ATTACHMENT_QUEUE_FULL,
+    ATTACHMENT_SELECTION_LIMIT,
 }
 
 sealed interface ChatSendResult {
@@ -67,6 +81,8 @@ class ChatViewModel(
     private val chatRepository: ChatRepository,
     private val trustedPeerRepository: TrustedPeerRepository,
     private val connectivityRepository: PeerConnectivityRepository,
+    private val shareCatalogRepository: ShareCatalogRepository,
+    private val transferStorageRepository: TransferFileStorageRepository,
 ) : ViewModel() {
 
     private val trustedPeers: StateFlow<List<TrustedPeerIdentity>> =
@@ -78,6 +94,10 @@ class ChatViewModel(
 
     // Declared before any derived state that subscribes to this flow.
     private val activeCoordinatorPeerState = MutableStateFlow<PeerIdentityId?>(null)
+    private val attachmentSessionState = MutableStateFlow(ChatAttachmentSessionState())
+    private var activePeerSession: ChatPeerSessionSupervisor? = null
+    private var activePeerSessionPeer: PeerIdentityId? = null
+    private var attachmentStateCollector: Job? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val conversationPreviews = trustedPeers.flatMapLatest { peers ->
@@ -146,13 +166,18 @@ class ChatViewModel(
                         chatRepository.observePendingOutboxCount(identityId),
                         connectivityRepository.secureSession,
                     ) { pending, session -> pending to session },
-                    combine(notice, activeCoordinatorPeerState) { currentNotice, coordinatorPeer ->
-                        currentNotice to coordinatorPeer
+                    combine(
+                        notice,
+                        activeCoordinatorPeerState,
+                        attachmentSessionState,
+                    ) { currentNotice, coordinatorPeer, attachments ->
+                        RuntimeUiState(currentNotice, coordinatorPeer, attachments)
                     },
-                ) { peerMessages, pendingSession, noticeCoordinator ->
+                ) { peerMessages, pendingSession, runtime ->
                     val (peers, messages) = peerMessages
                     val (pending, session) = pendingSession
-                    val (currentNotice, coordinatorPeer) = noticeCoordinator
+                    val currentNotice = runtime.notice
+                    val coordinatorPeer = runtime.chatPeer
                     val peer = peers.firstOrNull { it.identityId == identityId }
                     val connectedPeer = session.peerIdentityId?.let {
                         runCatching { PeerIdentityId.fromSha256Fingerprint(it) }.getOrNull()
@@ -180,6 +205,14 @@ class ChatViewModel(
                         isConnected = session.status == SecureSessionStatus.AUTHENTICATED &&
                             connectedPeer == identityId,
                         isSyncChannelReady = coordinatorPeer == identityId,
+                        isFileTransferReady = runtime.chatPeer == identityId && runtime.attachments.isReady,
+                        isFileTransferFailed = runtime.attachments.failureCode != null,
+                        isAttachmentQueueFull = runtime.chatPeer == identityId && runtime.attachments.queueFull,
+                        attachmentTransfers = if (runtime.chatPeer == identityId) {
+                            runtime.attachments.transfers
+                        } else {
+                            emptyList()
+                        },
                         isConnectedToDifferentPeer =
                             session.status == SecureSessionStatus.AUTHENTICATED &&
                                 connectedPeer != null && connectedPeer != identityId,
@@ -195,8 +228,6 @@ class ChatViewModel(
         )
 
     private val sessionLock = Any()
-    private var activeCoordinator: ChatSessionCoordinator? = null
-    private var activeCoordinatorPeer: PeerIdentityId? = null
 
     init {
         viewModelScope.launch {
@@ -217,7 +248,7 @@ class ChatViewModel(
                     return@collect
                 }
 
-                val coordinatorPeer = synchronized(sessionLock) { activeCoordinatorPeer }
+                val coordinatorPeer = synchronized(sessionLock) { activePeerSessionPeer }
                 if (coordinatorPeer != null && coordinatorPeer != authenticatedId) {
                     closeActiveCoordinator()
                 }
@@ -262,7 +293,7 @@ class ChatViewModel(
                 createdAtEpochMillis = System.currentTimeMillis(),
             )
             val coordinator = synchronized(sessionLock) {
-                activeCoordinator.takeIf { activeCoordinatorPeer == identityId }
+                activePeerSession.takeIf { activePeerSessionPeer == identityId }
             }
             if (coordinator == null) {
                 notice.value = ChatUiNotice.MESSAGE_SAVED_WAITING_FOR_DIRECT_CONNECTION
@@ -289,6 +320,69 @@ class ChatViewModel(
         }
     }
 
+    /**
+     * Resolves picker grants into typed ContentUri sources and enqueues them on the
+     * session-owned file coordinator. This does not leave or replace the conversation.
+     */
+    fun sendAttachments(uriStrings: List<String>) {
+        if (uriStrings.isEmpty()) return
+        if (uriStrings.size > MAX_ATTACHMENTS_PER_SELECTION) {
+            notice.value = ChatUiNotice.ATTACHMENT_SELECTION_LIMIT
+            return
+        }
+        val identityId = selectedPeer.value ?: return
+        ensureCoordinatorFor(identityId)
+        val session = synchronized(sessionLock) {
+            activePeerSession?.takeIf {
+                activePeerSessionPeer == identityId && it.attachmentState.value.isReady
+            }
+        } ?: run {
+            notice.value = ChatUiNotice.FILE_CHANNEL_UNAVAILABLE
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                val selected = shareCatalogRepository.resolveDocuments(uriStrings)
+                if (selected.isEmpty() || selected.size != uriStrings.distinct().size) {
+                    notice.value = ChatUiNotice.ATTACHMENT_SOURCE_UNAVAILABLE
+                    return@launch
+                }
+                val currentSession = synchronized(sessionLock) {
+                    activePeerSession.takeIf {
+                        it === session &&
+                            activePeerSessionPeer == identityId &&
+                            it.attachmentState.value.isReady
+                    }
+                }
+                if (currentSession == null) {
+                    notice.value = ChatUiNotice.FILE_CHANNEL_UNAVAILABLE
+                    return@launch
+                }
+                if (!currentSession.enqueueAttachments(selected)) {
+                    notice.value = if (currentSession.attachmentState.value.queueFull) {
+                        ChatUiNotice.ATTACHMENT_QUEUE_FULL
+                    } else {
+                        ChatUiNotice.ATTACHMENT_SOURCE_UNAVAILABLE
+                    }
+                } else {
+                    notice.value = null
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                notice.value = ChatUiNotice.ATTACHMENT_SOURCE_UNAVAILABLE
+            }
+        }
+    }
+
+    fun cancelAttachment(transferId: String) {
+        val session = synchronized(sessionLock) { activePeerSession }
+        if (session?.cancelAttachment(transferId) != true) {
+            notice.value = ChatUiNotice.FILE_CHANNEL_UNAVAILABLE
+        }
+    }
+
     fun disconnectCurrentPeer() {
         closeActiveCoordinator()
         connectivityRepository.disconnect()
@@ -301,57 +395,100 @@ class ChatViewModel(
         ) return
 
         synchronized(sessionLock) {
-            if (activeCoordinatorPeer == identityId && activeCoordinator != null) {
+            if (activePeerSessionPeer == identityId && activePeerSession != null) {
                 return
             }
-            // A logical CHAT lease belongs to exactly one authenticated peer session.
-            // Release a stale child before claiming the replacement session's channel.
-            activeCoordinator?.close()
-            activeCoordinator = null
-            activeCoordinatorPeer = null
-            activeCoordinatorPeerState.value = null
 
-            val channel = connectivityRepository.claimAuthenticatedChannel(
+            closeActivePeerSessionLocked()
+            val chatChannel = connectivityRepository.claimAuthenticatedChannel(
                 AuthenticatedPeerChannelPurpose.CHAT,
             ) ?: run {
                 notice.value = ChatUiNotice.SECURE_SESSION_UNAVAILABLE
                 return
             }
+            val fileChannel = connectivityRepository.claimAuthenticatedChannel(
+                AuthenticatedPeerChannelPurpose.FILE_TRANSFER,
+            ) ?: run {
+                chatChannel.close()
+                attachmentSessionState.value = ChatAttachmentSessionState(
+                    isReady = false,
+                    failureCode = "FILE_CHANNEL_UNAVAILABLE",
+                )
+                notice.value = ChatUiNotice.FILE_CHANNEL_UNAVAILABLE
+                return
+            }
 
-            lateinit var created: ChatSessionCoordinator
-            created = ChatSessionCoordinator(
+            lateinit var created: ChatPeerSessionSupervisor
+            created = ChatPeerSessionSupervisor(
                 scope = viewModelScope,
-                channel = channel,
                 peerIdentityId = identityId,
-                repository = chatRepository,
-                onFailure = {
+                chatChannel = chatChannel,
+                fileTransferChannel = fileChannel,
+                chatRepository = chatRepository,
+                storageRepository = transferStorageRepository,
+                onChatFailure = {
                     synchronized(sessionLock) {
-                        if (activeCoordinator === created) {
-                            activeCoordinator = null
-                            activeCoordinatorPeer = null
-                            activeCoordinatorPeerState.value = null
+                        if (activePeerSession === created) {
+                            closeActivePeerSessionLocked()
                         }
                     }
                     notice.value = ChatUiNotice.MESSAGE_SAVED_WAITING_FOR_DIRECT_CONNECTION
                     connectivityRepository.disconnect()
                 },
+                onFileChannelFailure = {
+                    // The supervisor closes the failed FILE_TRANSFER lease. Keep this
+                    // session marked failed; never recreate its replay window before reconnect.
+                    notice.value = ChatUiNotice.FILE_CHANNEL_UNAVAILABLE
+                },
             )
-            activeCoordinator = created
-            activeCoordinatorPeer = identityId
+
+            activePeerSession = created
+            activePeerSessionPeer = identityId
             activeCoordinatorPeerState.value = identityId
-            created.start()
+            attachmentSessionState.value = ChatAttachmentSessionState()
+            try {
+                created.start()
+            } catch (_: Exception) {
+                closeActivePeerSessionLocked()
+                notice.value = ChatUiNotice.FILE_CHANNEL_UNAVAILABLE
+                return
+            }
+
+            attachmentStateCollector = viewModelScope.launch {
+                created.attachmentState.collect { snapshot ->
+                    synchronized(sessionLock) {
+                        if (activePeerSession === created) {
+                            attachmentSessionState.value = snapshot
+                            if (!snapshot.queueFull && notice.value == ChatUiNotice.ATTACHMENT_QUEUE_FULL) {
+                                notice.value = null
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    private fun closeActivePeerSessionLocked() {
+        attachmentStateCollector?.cancel()
+        attachmentStateCollector = null
+        val current = activePeerSession
+        if (current != null) {
+            current.close()
+            attachmentSessionState.value = current.attachmentState.value
+        } else {
+            attachmentSessionState.value = attachmentSessionState.value.copy(isReady = false)
+        }
+        activePeerSession = null
+        activePeerSessionPeer = null
+        activeCoordinatorPeerState.value = null
     }
 
     private fun closeActiveCoordinator() {
         synchronized(sessionLock) {
-            activeCoordinator?.close()
-            activeCoordinator = null
-            activeCoordinatorPeer = null
-            activeCoordinatorPeerState.value = null
+            closeActivePeerSessionLocked()
         }
     }
-
     override fun onCleared() {
         closeActiveCoordinator()
         connectivityRepository.disconnect()
@@ -360,5 +497,12 @@ class ChatViewModel(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+        const val MAX_ATTACHMENTS_PER_SELECTION = 32
     }
 }
+
+private data class RuntimeUiState(
+    val notice: ChatUiNotice?,
+    val chatPeer: PeerIdentityId?,
+    val attachments: ChatAttachmentSessionState,
+)

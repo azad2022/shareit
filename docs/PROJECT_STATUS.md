@@ -3,11 +3,23 @@
 - **Product:** PEYVAND (پیوند)
 - **Repository:** `azad2022/shareit`
 - **Current status:** `IN_PROGRESS`
-- **Current checkpoint:** CP-CHAT-002 — Chat-first experience and direct peer messaging
-- **Current branch:** `feature/cp-chat-002-chat-experience`; latest implementation source SHA: `8e25b56951ef981dcf85ade834edd94881b655a1`
+- **Current checkpoint:** CP-CHAT-003 — Bidirectional in-chat attachments (implementation authorized; IN_PROGRESS)
+- **Current branch:** `feature/cp-chat-003-bidirectional-attachments`; source baseline head before the 2026-11-29 in-chat integration: `f9e8892dbfedfce835348f4feab74878297049f5` (the latest integration commit and its CI result are recorded below after verification).
 - **Previous chat foundation:** CP-CHAT-001 remains on `feature/cp-chat-001-local-persistence`; source head `2bb8cd51082428b4c1223cf38260d2672ca0dfb4`
-- **Last updated:** 2026-11-14
+- **Last updated:** 2026-11-29
 - **Parallel transfer track:** CP-004 remains `IN_PROGRESS` on `feature/cp-004-multi-item-transfer`; PR #3 remains open as Draft and has not been changed or merged.
+
+# CP-CHAT-003 — Bidirectional In-Chat Attachments
+
+- **Status:** IN_PROGRESS
+- **Owner authorization:** Explicitly granted 2026-11-17 for runtime implementation on feature/cp-chat-003-bidirectional-attachments.
+- **Baseline:** 813016d422cd33c54433e897b72fa79cb976690b (documentation head); CP-CHAT-002 source code SHA 8e25b56951ef981dcf85ade834edd94881b655a1.
+- **CI baseline:** runs [44027746525](https://github.com/azad2022/shareit/actions/runs/44027746525) and [44028513484](https://github.com/azad2022/shareit/actions/runs/44028513484) passed build/unit/lint plus API 26 and API 36 instrumentation (3/3 jobs each).
+- **Baseline audit findings (superseded by the implementation update below):** the prior conversation route left the chat for attachment selection/transfer; the baseline file coordinator was direction-fixed; the prior batch path asked for per-offer/per-item consent; v3 required at least two items and v1 control frames were not correlation-safe for concurrent operations.
+- **Approved target:** one-to-one session-scoped bidirectional attachments, automatic reception only from the authenticated accepted peer, Android native pickers, inline attachment status, bounded streaming, SHA-256 verification and no auto-open/execute/install.
+- **School readiness:** child-friendly language, large touch targets, TalkBack/font scaling and a visible disconnect are required foundations. Classroom/group/teacher-management functionality remains a separate future milestone.
+- **Prerequisite note:** CP-CHAT-002 remains IN_PROGRESS pending a fully recorded physical-device acceptance matrix. Owner-reported text/emoji smoke testing is not misrepresented as complete security/interoperability evidence.
+- **Detailed records:** docs/checkpoints/CP-CHAT-003-BIDIRECTIONAL-CHAT-ATTACHMENTS.md and docs/decisions/ADR-0018-SESSION-SCOPED-BIDIRECTIONAL-CHAT-ATTACHMENTS.md.
 
 # CP-CHAT-002 — Chat-First Experience and Direct Peer Messaging
 
@@ -18,8 +30,8 @@
 - **Branch:** `feature/cp-chat-002-chat-experience`
 - **Base:** CP-CHAT-001 branch head `eaa8fad9649362951e9283b91b8d162a26c75488`
 - **Latest implementation source SHA:** `8e25b56951ef981dcf85ade834edd94881b655a1`
-- **Next approved design checkpoint:** CP-CHAT-003 — bidirectional in-chat attachments with session-scoped automatic reception; owner-approved product behavior, implementation not authorized.
-- **Latest exact-head CI:** run [43623779996](https://github.com/azad2022/shareit/actions/runs/43623779996) completed with conclusion **CANCELLED** for source SHA `8e25b56951ef981dcf85ade834edd94881b655a1`; it is not a passing validation. Previous run [43599087732](https://github.com/azad2022/shareit/actions/runs/43599087732) passed on a preceding code snapshot only.
+- **CP-CHAT-002 prerequisite:** remains IN_PROGRESS pending a fully recorded physical two-device acceptance matrix. Owner reports text and emoji exchange working; handset/API/APK checksum/repeat-count details are not yet recorded.
+- **Latest baseline CI:** runs [44027746525](https://github.com/azad2022/shareit/actions/runs/44027746525) and [44028513484](https://github.com/azad2022/shareit/actions/runs/44028513484) both passed all three jobs on documentation head `813016d...`, whose source code is CP-CHAT-002 implementation SHA `8e25b569...`. The earlier run [43623779996](https://github.com/azad2022/shareit/actions/runs/43623779996) was cancelled and is superseded by these successful runs.
 
 ## Objective
 
@@ -99,7 +111,7 @@ Highest-risk areas:
 - **UX:** Native Android Photo Picker for photos/videos; system document picker for other files. No custom gallery/file manager or separate sender/receiver route. Attachment cards and progress stay inside the conversation.
 - **Architecture:** One session supervisor, one FILE_TRANSFER channel owner and one inbound dispatcher; bidirectional transfer IDs and independent item state; bounded streaming and SHA-256 publication.
 - **Security:** Existing mutual TLS, persistent peer identity and ADR-0017 SAS requirements remain; no automatic file opening or installation.
-- **Implementation authorization:** Not granted. Details: `docs/checkpoints/CP-CHAT-003-BIDIRECTIONAL-CHAT-ATTACHMENTS.md` and `docs/decisions/ADR-0018-SESSION-SCOPED-BIDIRECTIONAL-CHAT-ATTACHMENTS.md`.
+- **Implementation authorization:** Explicitly granted on 2026-11-17 for runtime implementation on `feature/cp-chat-003-bidirectional-attachments`; scope remains one-to-one session-scoped in-chat attachments only.
 
 ## CP-CHAT-001 — Local encrypted persistence
 
@@ -393,3 +405,13 @@ This is the latest authoritative CP-CHAT-001 CI record and supersedes the older 
 - Debug APK: artifact 14063403573; 14,720,844 bytes; SHA-256 `6944412768a0af66945888adaa68b98e2c413423d94c1956fd70699716c2a33c`.
 - No physical-device tests were performed. Status remains `IN_PROGRESS` pending OEM Keystore/key-loss testing, backup/device-transfer verification, lifecycle-policy decisions and final security review.
 - Main, CP-004 and PR #3 were not changed. No chat UI, persistent peer identity or network synchronization has been implemented by this update.
+
+
+## CP-CHAT-003 implementation update — 2026-11-29
+
+- **Latest committed source baseline:** `f9e8892dbfedfce835348f4feab74878297049f5`; the initial complete-frame writer and session-owned attachment coordinator were committed on the isolated CP-CHAT-003 branch.
+- **In-chat flow:** the separate attachment send/prepare-receive routes are being removed. The active authenticated chat session acquires the CHAT and FILE_TRANSFER child leases together; the conversation presents one native picker entry point and per-item inline progress cards.
+- **Session consent:** accepting and authenticating the one-to-one connection grants automatic reception only for that session. No per-file or per-batch acceptance prompt is presented. A session failure closes the receive grant; file-channel failure does not create a new replay registry on the same connection.
+- **Protocol/data plane:** v4 correlated batch/item frames use the single FILE_TRANSFER router and parent multiplexer. Complete frame writes are submitted in one output call. Outbound orchestration uses Dispatchers.IO. No protocol downgrade or new socket is introduced.
+- **Current known gap:** attachment metadata and durable content references are not yet persisted in Room. The timeline currently contains in-memory attachment records; process-death history/recovery is not complete. Visual thumbnails are also deferred.
+- **Validation:** implementation has not yet passed exact-head CI or physical two-device validation. Checkpoint remains `IN_PROGRESS`; no APK or test pass is claimed by this documentation update.

@@ -1,6 +1,5 @@
 package com.peyvand.core.transfer.protocol
 
-import java.io.DataOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -102,6 +101,7 @@ class TransferFrame(
 object TransferFrameCodec {
     const val CURRENT_PROTOCOL_VERSION = 1
     const val BATCH_PROTOCOL_VERSION = 3
+    const val CHAT_ATTACHMENT_PROTOCOL_VERSION = 4
     const val HEADER_BYTES = 26
     const val MAX_CONTROL_PAYLOAD_BYTES = 16 * 1024
     const val MAX_DATA_CHUNK_BYTES = 64 * 1024
@@ -110,19 +110,30 @@ object TransferFrameCodec {
 
     private const val MAGIC = 0x50595644 // ASCII: PYVD
 
-    /** Writes one complete frame without closing or flushing the caller-owned stream. */
+    /**
+     * Encodes and writes exactly one complete frame in one OutputStream.write call.
+     *
+     * Logical channels are multiplexed by a single socket writer. Splitting a frame
+     * across several writes lets two concurrent producers interleave header fields
+     * before the multiplexer can recognize a complete frame. A single atomic write
+     * keeps bidirectional chat attachments and all other frame producers safe.
+     */
     @Throws(TransferProtocolException::class)
     fun write(frame: TransferFrame, output: OutputStream) {
         validate(frame)
         val payload = frame.payloadBytes()
-        val data = DataOutputStream(output)
-        data.writeInt(MAGIC)
-        data.writeByte(frame.protocolVersion)
-        data.writeByte(frame.type.wireCode)
-        data.writeLong(frame.sessionId.mostSignificantBits)
-        data.writeLong(frame.sessionId.leastSignificantBits)
-        data.writeInt(payload.size)
-        data.write(payload)
+        val encoded = ByteBuffer.allocate(HEADER_BYTES + payload.size)
+            .order(ByteOrder.BIG_ENDIAN)
+            .putInt(MAGIC)
+            .put(frame.protocolVersion.toByte())
+            .put(frame.type.wireCode.toByte())
+            .putLong(frame.sessionId.mostSignificantBits)
+            .putLong(frame.sessionId.leastSignificantBits)
+            .putInt(payload.size)
+            .put(payload)
+            .array()
+
+        output.write(encoded)
     }
 
     /**
@@ -143,7 +154,7 @@ object TransferFrameCodec {
         }
 
         val version = headerBuffer.get().toInt() and 0xff
-        if (version !in CURRENT_PROTOCOL_VERSION..BATCH_PROTOCOL_VERSION) {
+        if (version !in CURRENT_PROTOCOL_VERSION..CHAT_ATTACHMENT_PROTOCOL_VERSION) {
             throw TransferProtocolException("Unsupported protocol version: $version")
         }
 
@@ -165,7 +176,7 @@ object TransferFrameCodec {
     }
 
     private fun validateTypeVersion(type: TransferFrameType, version: Int) {
-        if (version !in CURRENT_PROTOCOL_VERSION..BATCH_PROTOCOL_VERSION) {
+        if (version !in CURRENT_PROTOCOL_VERSION..CHAT_ATTACHMENT_PROTOCOL_VERSION) {
             throw TransferProtocolException("Unsupported protocol version: $version")
         }
         val isBatchFrame = type.wireCode in
