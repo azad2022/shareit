@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -97,16 +96,7 @@ fun ChatHomeScreen(
                     )
                 }
             }
-            val nearbyDescription = stringResource(R.string.chat_accessibility_nearby)
-            IconButton(
-                onClick = onOpenNearby,
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(ChatPaleBlue, CircleShape)
-                    .semantics { contentDescription = nearbyDescription },
-            ) {
-                PeyvandChatIcon(PeyvandChatIconType.ADD, ChatBlue)
-            }
+
         }
 
         Column(
@@ -145,8 +135,6 @@ fun ChatHomeScreen(
                 ),
             )
 
-            Spacer(Modifier.height(16.dp))
-            NearbyEntryCard(onClick = onOpenNearby)
             Spacer(Modifier.height(18.dp))
 
             Row(
@@ -231,46 +219,6 @@ private fun ChatBottomNavigation(
             icon = { PeyvandChatIcon(PeyvandChatIconType.NEARBY, if (selected == ChatBottomDestination.NEARBY) ChatBlue else ChatMuted) },
             label = { Text(stringResource(R.string.chat_tab_nearby)) },
         )
-    }
-}
-
-@Composable
-private fun NearbyEntryCard(onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = PeyvandColors.PrimaryBlue,
-        shadowElevation = 2.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 17.dp, vertical = 15.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(Color.White.copy(alpha = 0.16f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                PeyvandChatIcon(PeyvandChatIconType.NEARBY, Color.White, Modifier.size(27.dp))
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    stringResource(R.string.chat_nearby_card_title),
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    stringResource(R.string.chat_nearby_card_subtitle),
-                    color = Color.White.copy(alpha = 0.86f),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            PeyvandChatIcon(PeyvandChatIconType.BACK, Color.White, Modifier.size(22.dp))
-        }
     }
 }
 

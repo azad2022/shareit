@@ -175,6 +175,7 @@
     <string name="secure_session_bootstrapping">در حال ایجاد هویت موقت و تبادل اطلاعات احراز هویت…</string>
     <string name="secure_session_waiting_approval">کد زیر را با کد نمایش‌داده‌شده در دستگاه مقابل مقایسه کنید. فقط در صورت یکسان بودن کد، هر دو دستگاه باید تأیید کنند.</string>
     <string name="secure_session_sas_label">کد تطبیق دو دستگاه</string>
+    <string name="secure_session_receive_consent">با تأیید این کد و برقراری پیوند امن، فایل‌های ارسالی از همین دستگاه تا زمان قطع اتصال به‌صورت خودکار دریافت می‌شوند؛ هیچ فایل یا APK بدون اقدام شما باز یا نصب نخواهد شد.</string>
     <string name="secure_session_approve">کد یکسان است؛ تأیید می‌کنم</string>
     <string name="secure_session_reject">کد متفاوت است؛ رد اتصال</string>
     <string name="secure_session_tls">تأیید دوطرفه انجام شد؛ در حال برقراری کانال رمزنگاری‌شده…</string>
@@ -325,6 +326,8 @@
     <string name="chat_status_connected_file_ready">متصل؛ ارسال و دریافت فایل آماده است</string>
     <string name="chat_attachment_channel_failed">چت متصل است، اما انتقال فایل در این نشست در دسترس نیست؛ اتصال را دوباره برقرار کنید.</string>
     <string name="chat_attachment_picker_title">افزودن پیوست</string>
+    <string name="chat_attachment_picker_media_hint">انتخاب عکس‌ها و ویدئوها از انتخاب‌گر رسانهٔ اندروید</string>
+    <string name="chat_attachment_picker_files_hint">موسیقی، سند، فایل فشرده و فایل APK</string>
     <string name="chat_attachment_photos_videos">عکس‌ها و ویدیوها</string>
     <string name="chat_attachment_files">فایل‌ها، موسیقی و APK</string>
     <string name="chat_attachment_queued">در صف ارسال</string>

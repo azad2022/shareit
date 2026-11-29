@@ -75,7 +75,7 @@ A user opens Nearby only to find or prepare a peer. After successful mutual auth
 
 ### Composer
 - Multiline text input with accessible label.
-- Attachment menu for sending user-selected images, videos, audio and arbitrary documents/APK files through the existing FILE_TRANSFER flow; receiving is explicitly prepared by the receiver.
+- One attachment action opens the native Photos & Videos picker or system Files picker for audio, documents, archives and user-selected APKs. After the peer accepts and the authenticated one-to-one session is established, both devices automatically receive valid attachments from that peer for the lifetime of that session; there is no Prepare to Receive action or per-file/per-batch acceptance prompt.
 - Emoji control and send action.
 - Voice/video call controls are not messaging controls and remain disabled until a separately approved call subsystem exists.
 - Send action disabled while text is empty or invalid.
