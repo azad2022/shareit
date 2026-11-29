@@ -223,12 +223,27 @@ fun ChatConversationScreen(
                 modifier = Modifier.fillMaxWidth(),
                 color = PeyvandColors.PrimaryBlueContainer,
             ) {
-                Text(
-                    text = message,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    color = PeyvandColors.OnSurface,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = message,
+                        modifier = Modifier.weight(1f),
+                        color = PeyvandColors.OnSurface,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (!state.isConnected) {
+                        TextButton(
+                            onClick = onConnect,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(stringResource(R.string.chat_connect_action))
+                        }
+                    }
+                }
             }
         }
 
@@ -469,7 +484,8 @@ private fun conversationStatusMessage(state: ChatConversationUiState): String? {
             stringResource(R.string.chat_notice_session_unavailable)
         ChatUiNotice.PEER_IDENTITY_CHANGED ->
             stringResource(R.string.chat_notice_identity_changed)
-        ChatUiNotice.FILE_CHANNEL_UNAVAILABLE -> null // The compact peer status already explains this state.
+        ChatUiNotice.FILE_CHANNEL_UNAVAILABLE ->
+            if (state.isConnected) null else stringResource(R.string.chat_offline_banner)
         ChatUiNotice.ATTACHMENT_SOURCE_UNAVAILABLE ->
             stringResource(R.string.chat_notice_attachment_source_unavailable)
         ChatUiNotice.ATTACHMENT_QUEUE_FULL ->
