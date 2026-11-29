@@ -570,8 +570,9 @@ private fun AttachmentBubble(
         ChatAttachmentStatus.CANCELLED,
         ChatAttachmentStatus.INTERRUPTED,
     )
-    val fraction = if (transfer.totalBytes != null && transfer.totalBytes > 0L) {
-        (transfer.transferredBytes.toDouble() / transfer.totalBytes.toDouble())
+    val totalBytes = transfer.totalBytes
+    val fraction = if (totalBytes != null && totalBytes > 0L) {
+        (transfer.transferredBytes.toDouble() / totalBytes.toDouble())
             .toFloat()
             .coerceIn(0f, 1f)
     } else {
