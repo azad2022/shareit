@@ -25,8 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.text.style.TextOverflow
 import com.peyvand.app.R
 import com.peyvand.core.designsystem.theme.PeyvandColors
@@ -154,7 +152,7 @@ fun ChatConversationScreen(
                     contentDescription = backDescription
                 },
             ) {
-                Text("›", fontSize = 30.sp, color = PeyvandColors.OnSurface)
+                PeyvandChatIcon(PeyvandChatIconType.BACK, PeyvandColors.OnSurface, Modifier.size(22.dp))
             }
 
             Box(
@@ -220,39 +218,18 @@ fun ChatConversationScreen(
             }
         }
 
-        if (!state.isConnected) {
+        conversationStatusMessage(state)?.let { message ->
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = PeyvandColors.PrimaryBlueContainer,
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.chat_offline_banner),
-                        modifier = Modifier.weight(1f),
-                        color = PeyvandColors.OnSurface,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    TextButton(onClick = onConnect) {
-                        Text(stringResource(R.string.chat_connect_action))
-                    }
-                }
+                Text(
+                    text = message,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    color = PeyvandColors.OnSurface,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
-        }
-
-        if (state.pendingOutboxCount > 0 && state.isSyncChannelReady) {
-            Text(
-                text = stringResource(R.string.chat_pending_count, state.pendingOutboxCount),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(PeyvandColors.PrimaryBlueContainer)
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                color = PeyvandColors.OnSurface,
-                style = MaterialTheme.typography.bodySmall,
-            )
         }
 
         Box(
@@ -287,38 +264,6 @@ fun ChatConversationScreen(
             }
         }
 
-        state.notice?.let { currentNotice ->
-            val noticeText = when (currentNotice) {
-                ChatUiNotice.MESSAGE_SAVED_WAITING_FOR_DIRECT_CONNECTION ->
-                    stringResource(R.string.chat_notice_waiting)
-                ChatUiNotice.MESSAGE_STORAGE_FAILED ->
-                    stringResource(R.string.chat_notice_storage_failed)
-                ChatUiNotice.MESSAGE_QUEUE_FULL ->
-                    stringResource(R.string.chat_notice_queue_full)
-                ChatUiNotice.SECURE_SESSION_UNAVAILABLE ->
-                    stringResource(R.string.chat_notice_session_unavailable)
-                ChatUiNotice.PEER_IDENTITY_CHANGED ->
-                    stringResource(R.string.chat_notice_identity_changed)
-                ChatUiNotice.FILE_CHANNEL_UNAVAILABLE ->
-                    stringResource(R.string.chat_notice_file_channel_unavailable)
-                ChatUiNotice.ATTACHMENT_SOURCE_UNAVAILABLE ->
-                    stringResource(R.string.chat_notice_attachment_source_unavailable)
-                ChatUiNotice.ATTACHMENT_QUEUE_FULL ->
-                    stringResource(R.string.chat_notice_attachment_queue_full)
-                ChatUiNotice.ATTACHMENT_SELECTION_LIMIT ->
-                    stringResource(R.string.chat_notice_attachment_limit)
-            }
-            Text(
-                text = noticeText,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(PeyvandColors.SurfaceVariant)
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                color = PeyvandColors.OnSurface,
-                style = MaterialTheme.typography.labelSmall,
-            )
-        }
-
         Surface(
             color = Color.White,
             shadowElevation = 6.dp,
@@ -347,15 +292,14 @@ fun ChatConversationScreen(
                             contentDescription = attachmentDescription
                         },
                 ) {
-                    Text(
-                        text = "+",
-                        color = if (state.isConnected && state.isFileTransferReady) {
+                    PeyvandChatIcon(
+                        PeyvandChatIconType.ATTACHMENT,
+                        if (state.isConnected && state.isFileTransferReady) {
                             PeyvandColors.PrimaryBlue
                         } else {
                             PeyvandColors.OnSurfaceVariant
                         },
-                        fontSize = 27.sp,
-                        fontWeight = FontWeight.Normal,
+                        Modifier.size(23.dp),
                     )
                 }
 
@@ -392,61 +336,90 @@ fun ChatConversationScreen(
                             contentDescription = sendDescription
                         },
                 ) {
-                    Text(
-                        text = "➤",
-                        color = Color.White,
-                        fontSize = 20.sp,
-                    )
+                    PeyvandChatIcon(PeyvandChatIconType.SEND, Color.White, Modifier.size(21.dp))
                 }
             }
         }
     }
 
     if (attachmentPickerOpen) {
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { attachmentPickerOpen = false },
-            title = {
+            containerColor = Color.White,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Text(
                     text = stringResource(R.string.chat_attachment_picker_title),
+                    color = PeyvandColors.OnSurface,
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                 )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = {
-                            attachmentPickerOpen = false
-                            photosPicker.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = PeyvandColors.PrimaryBlue,
-                        ),
+                Surface(
+                    onClick = {
+                        attachmentPickerOpen = false
+                        photosPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 60.dp),
+                    color = PeyvandColors.SurfaceVariant,
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Text(stringResource(R.string.chat_attachment_photos_videos))
-                    }
-                    Button(
-                        onClick = {
-                            attachmentPickerOpen = false
-                            documentsPicker.launch(arrayOf("*/*"))
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = PeyvandColors.PrimaryBlue,
-                        ),
-                    ) {
-                        Text(stringResource(R.string.chat_attachment_files))
+                        Text(
+                            stringResource(R.string.chat_attachment_photos_videos),
+                            color = PeyvandColors.OnSurface,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            stringResource(R.string.chat_attachment_picker_media_hint),
+                            color = PeyvandColors.OnSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { attachmentPickerOpen = false }) {
-                    Text(stringResource(R.string.action_back))
+                Surface(
+                    onClick = {
+                        attachmentPickerOpen = false
+                        documentsPicker.launch(arrayOf("*/*"))
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 60.dp),
+                    color = PeyvandColors.SurfaceVariant,
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.chat_attachment_files),
+                            color = PeyvandColors.OnSurface,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            stringResource(R.string.chat_attachment_picker_files_hint),
+                            color = PeyvandColors.OnSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
-            },
-        )
+            }
+        }
     }
 }
 
@@ -480,6 +453,35 @@ private fun EmptyConversationMessage() {
             color = PeyvandColors.OnSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
+    }
+}
+
+@Composable
+private fun conversationStatusMessage(state: ChatConversationUiState): String? {
+    return when (val notice = state.notice) {
+        ChatUiNotice.MESSAGE_SAVED_WAITING_FOR_DIRECT_CONNECTION ->
+            stringResource(R.string.chat_notice_waiting)
+        ChatUiNotice.MESSAGE_STORAGE_FAILED ->
+            stringResource(R.string.chat_notice_storage_failed)
+        ChatUiNotice.MESSAGE_QUEUE_FULL ->
+            stringResource(R.string.chat_notice_queue_full)
+        ChatUiNotice.SECURE_SESSION_UNAVAILABLE ->
+            stringResource(R.string.chat_notice_session_unavailable)
+        ChatUiNotice.PEER_IDENTITY_CHANGED ->
+            stringResource(R.string.chat_notice_identity_changed)
+        ChatUiNotice.FILE_CHANNEL_UNAVAILABLE -> null // The compact peer status already explains this state.
+        ChatUiNotice.ATTACHMENT_SOURCE_UNAVAILABLE ->
+            stringResource(R.string.chat_notice_attachment_source_unavailable)
+        ChatUiNotice.ATTACHMENT_QUEUE_FULL ->
+            stringResource(R.string.chat_notice_attachment_queue_full)
+        ChatUiNotice.ATTACHMENT_SELECTION_LIMIT ->
+            stringResource(R.string.chat_notice_attachment_limit)
+        null -> when {
+            !state.isConnected -> stringResource(R.string.chat_offline_banner)
+            state.pendingOutboxCount > 0 && state.isSyncChannelReady ->
+                stringResource(R.string.chat_pending_count, state.pendingOutboxCount)
+            else -> null
+        }
     }
 }
 
