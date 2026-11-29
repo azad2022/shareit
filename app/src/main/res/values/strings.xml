@@ -325,6 +325,8 @@
     <string name="chat_status_connected_file_ready">متصل؛ ارسال و دریافت فایل آماده است</string>
     <string name="chat_attachment_channel_failed">چت متصل است، اما انتقال فایل در این نشست در دسترس نیست؛ اتصال را دوباره برقرار کنید.</string>
     <string name="chat_attachment_picker_title">افزودن پیوست</string>
+    <string name="chat_attachment_picker_media_hint">انتخاب عکس‌ها و ویدئوها از انتخاب‌گر رسانهٔ اندروید</string>
+    <string name="chat_attachment_picker_files_hint">موسیقی، سند، فایل فشرده و فایل APK</string>
     <string name="chat_attachment_photos_videos">عکس‌ها و ویدیوها</string>
     <string name="chat_attachment_files">فایل‌ها، موسیقی و APK</string>
     <string name="chat_attachment_queued">در صف ارسال</string>
