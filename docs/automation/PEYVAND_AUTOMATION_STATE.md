@@ -72,6 +72,21 @@ Every scheduled stage must focus on exactly one primary issue or one bounded ver
 - A cycle must never start a second independent feature after the selected slice is complete.
 - Each handoff must specify one next action, not an ambiguous list of parallel projects.
 
-## Scheduler limitation
+## Active automation schedule (verified 2026-11-30)
 
-The currently available ChatGPT recurring scheduler cannot guarantee exact recurring execution at 00:00, 02:00, and 04:00 Asia/Tehran; it supports flexible recurrence and disallows exact BYHOUR/BYMINUTE/BYSECOND settings for recurring tasks. No automation IDs have been created. Do not claim schedules are active. Keep the roles and sequencing defined until the owner accepts an available flexible schedule or a compatible external orchestrator is selected.
+Three distinct ChatGPT automations are created and enabled, all in Asia/Tehran, all with daily recurrence (seven days per week), all sharing one conversation context:
+
+| Role | Task title | Local DTSTART target | Timing |
+|---|---|---:|---|
+| Stage A | PEYVAND Builder | 00:00 | Flexible daily |
+| Stage B | PEYVAND Reviewer | 02:00 | Flexible daily |
+| Stage C | PEYVAND Remediator | 04:00 | Flexible daily |
+
+First scheduled occurrences returned by the scheduler:
+- Builder: 2026-12-01T00:00:00+03:30
+- Reviewer: 2026-12-01T02:00:00+03:30
+- Remediator: 2026-12-01T04:00:00+03:30
+
+The scheduler confirms all three tasks are enabled and recurring daily. It uses flexible_schedule; these are target start times, not an exact-time or two-hour-gap guarantee. The ledger gates are mandatory and control the actual execution order. If a later stage starts before its prior stage has written the exact same-cycle handoff, it must record BLOCKED/NO-OP and stop. Never overlap work or guess the SHA. Check active task state and avoid creating duplicate roles.
+
+The exact-time limitation therefore remains disclosed, but the three requested daily roles are now active using the closest supported configuration. Do not claim exact clock-time guarantees.
