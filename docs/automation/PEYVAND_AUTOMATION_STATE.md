@@ -27,17 +27,17 @@ This file is the durable handoff between the three scheduled roles. The Skill at
 
 ## Current cycle
 
-- cycle_id: NOT_STARTED
-- status: IDLE
-- active_checkpoint: NOT_SELECTED
-- workstream_branch: NONE
-- builder_start_sha: NONE
-- builder_end_sha: NONE
+- cycle_id: 2026-11-30-Asia-Tehran
+- status: STAGE_A_COMPLETE
+- active_checkpoint: CP-CHAT-UX-001
+- workstream_branch: fix/cp-chat-ux-authenticated-multiplexer-test
+- builder_start_sha: 7fcfabb0cb9c3cdf425aa0444f7362f56e4587ca
+- builder_end_sha: 4c23df494ba46378616e105142fabe3c660a4d59
 - reviewer_reviewed_sha: NONE
 - remediator_end_sha: NONE
-- active_pr: NONE
-- exact_head_ci: NOT_RUN
-- blocking_findings: NONE
+- active_pr: #10
+- exact_head_ci: NOT_RUN (no workflow run was returned for the exact builder head)
+- blocking_findings: NONE introduced by Builder; prior PR #8 exact-head unit-test failure addressed in this slice
 - checkpoint_status: IN_PROGRESS
 
 ## Daily handoff records
@@ -90,3 +90,16 @@ First scheduled occurrences returned by the scheduler:
 The scheduler confirms all three tasks are enabled and recurring daily. It uses flexible_schedule; these are target start times, not an exact-time or two-hour-gap guarantee. The ledger gates are mandatory and control the actual execution order. If a later stage starts before its prior stage has written the exact same-cycle handoff, it must record BLOCKED/NO-OP and stop. Never overlap work or guess the SHA. Check active task state and avoid creating duplicate roles.
 
 The exact-time limitation therefore remains disclosed, but the three requested daily roles are now active using the closest supported configuration. Do not claim exact clock-time guarantees.
+
+
+### 2026-11-30-Asia-Tehran — Stage A Builder
+
+- cycle_id: 2026-11-30-Asia-Tehran
+- selected_checkpoint_and_slice: CP-CHAT-UX-001 — fix the exact-head unit-test blocker in AuthenticatedPeerChannelMultiplexerTest without changing production transport/security behavior.
+- stage_A_builder: COMPLETE; start_sha=7fcfabb0cb9c3cdf425aa0444f7362f56e4587ca; end_sha=4c23df494ba46378616e105142fabe3c660a4d59; branch=fix/cp-chat-ux-authenticated-multiplexer-test; PR=#10; CI=not returned for exact head; change=5 additions/1 deletion in the failing regression test.
+- stage_B_reviewer: PENDING; review only exact SHA 4c23df494ba46378616e105142fabe3c660a4d59.
+- stage_C_remediator: PENDING.
+- checkpoint_result: IN_PROGRESS
+- next_action: Stage B reviews PR #10 at exact head 4c23df494ba46378616e105142fabe3c660a4d59 and validates the targeted transfer unit test/CI result; do not broaden scope.
+- known_limitations: Builder could not execute Gradle locally because the runtime has no GitHub network resolution; no exact-head workflow run was available from GitHub at handoff. The security invariant remains covered by the existing regression assertion that the receiver reports rejection and a failure cause.
+
