@@ -54,3 +54,24 @@ Append one entry per Tehran-local cycle. Do not overwrite prior cycle history.
 - checkpoint_result: IN_PROGRESS | BLOCKED | PASSED
 - next_action:
 - known_limitations:
+
+
+## Whole-product scope clarification (2026-11-30)
+
+The automation loop owns completion of the entire PEYVAND application, not only the chat/call feature set. Track all product areas: startup/onboarding; language selection; overall design system and navigation; Nearby/permission-readiness/discovery/pairing; file/media/APK/group transfer; real Transfers queue/history; chat/persistence/attachments/voice notes; offline audio calling; Settings/trusted devices/privacy/help/diagnostics; seven-language localization and RTL; accessibility; performance; device compatibility; security and release gates.
+
+Target languages: Persian, English, Arabic, Turkish, Kurdish (variant/script must be explicitly resolved), German, French. Persian is source/development language. Localization is app-wide and must include all UI copy, permission help, empty/error/success states, call and transfer UI, Settings, help, TalkBack labels, plurals, formatting, mixed bidi, and language persistence. No half-translated language may be presented as complete.
+
+## Per-run scope and efficiency contract
+
+Every scheduled stage must focus on exactly one primary issue or one bounded vertical slice. Maintain a broad roadmap but do not attempt several unrelated features in one run. If a candidate crosses many unrelated modules or exceeds one-run scope, split it into dependency-ordered child tasks and work on only the first child. Reuse valid exact-SHA evidence; read only relevant source/checkpoints/log ranges; avoid broad repeated audits and unnecessary token-heavy reports.
+
+- Builder: one issue/slice, one branch/workstream, required tests/docs only.
+- Reviewer: independently review only that exact slice/SHA; list all findings but prioritize them by severity.
+- Remediator: fix one focused remediation batch of related findings; defer unrelated findings to the backlog/next cycle.
+- A cycle must never start a second independent feature after the selected slice is complete.
+- Each handoff must specify one next action, not an ambiguous list of parallel projects.
+
+## Scheduler limitation
+
+The currently available ChatGPT recurring scheduler cannot guarantee exact recurring execution at 00:00, 02:00, and 04:00 Asia/Tehran; it supports flexible recurrence and disallows exact BYHOUR/BYMINUTE/BYSECOND settings for recurring tasks. No automation IDs have been created. Do not claim schedules are active. Keep the roles and sequencing defined until the owner accepts an available flexible schedule or a compatible external orchestrator is selected.
