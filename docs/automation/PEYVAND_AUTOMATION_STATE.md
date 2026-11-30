@@ -27,17 +27,17 @@ This file is the durable handoff between the three scheduled roles. The Skill at
 
 ## Current cycle
 
-- cycle_id: 2026-11-30-Asia-Tehran
+- cycle_id: 2026-12-01-Asia-Tehran
 - status: BUILT
-- active_checkpoint: CP-CHAT-UX-001
-- workstream_branch: fix/cp-chat-ux-authenticated-multiplexer-test
-- builder_start_sha: 7fcfabb0cb9c3cdf425aa0444f7362f56e4587ca
-- builder_end_sha: 4c23df494ba46378616e105142fabe3c660a4d59
+- active_checkpoint: CP-CHAT-003
+- workstream_branch: feature/cp-chat-003-attachment-persistence-foundation
+- builder_start_sha: 0b08bc2c27416ae1efc601878ef042126cc56083
+- builder_end_sha: 0a14562675d9412fdbdaee20fdb152ff469491f0
 - reviewer_reviewed_sha: NONE
 - remediator_end_sha: NONE
-- active_pr: #10
-- exact_head_ci: NOT_RUN (no workflow run was returned for the exact builder head)
-- blocking_findings: NONE introduced by Builder; prior PR #8 exact-head unit-test failure addressed in this slice
+- active_pr: #11
+- exact_head_ci: NOT_RUN (no workflow run returned yet for exact builder head)
+- blocking_findings: NONE; persistence foundation is intentionally not wired into the live session/UI in this child
 - checkpoint_status: IN_PROGRESS
 
 ## Daily handoff records
@@ -110,3 +110,16 @@ The exact-time limitation therefore remains disclosed, but the three requested d
 - Audit finding: the Builder handoff used `COMPLETE`, while the companion Skill and Stage B gate require the canonical Stage A state `BUILT`.
 - Correction: normalized the current-cycle status and Stage A ledger field to `BUILT`; no source, tests, branch, PR, or SHA changed.
 - Scheduled-task telemetry: the PEYVAND Builder automation still reports last_run=null and latest_result=null, with its first configured recurrence at 2026-12-01T00:00:00+03:30. The implementation documented above is the manual Stage A execution in this conversation, not a separately evidenced scheduled invocation.
+
+
+### 2026-12-01-Asia-Tehran — Stage A Builder
+
+- cycle_id: 2026-12-01-Asia-Tehran
+- selected_checkpoint_and_slice: CP-CHAT-003 — first persistence child: durable Room-backed attachment timeline records and opaque content-reference storage, without session/UI integration.
+- stage_A_builder: BUILT; start_sha=0b08bc2c27416ae1efc601878ef042126cc56083; end_sha=0a14562675d9412fdbdaee20fdb152ff469491f0; branch=feature/cp-chat-003-attachment-persistence-foundation; PR=#11; CI=NOT_RUN/none returned yet; six commits, six files, 366 additions/2 deletions.
+- exact_tests: Added Room instrumentation coverage for database reopen durability, upsert replacement/isolation, deletion, progress validation and content-reference bounds. Local Gradle execution was not available in this runtime; exact-head GitHub Actions has not started/returned yet.
+- stage_B_reviewer: PENDING; review only exact SHA 0a14562675d9412fdbdaee20fdb152ff469491f0.
+- stage_C_remediator: PENDING.
+- checkpoint_result: IN_PROGRESS
+- next_action: Stage B independently reviews PR #11 at exact SHA 0a14562675d9412fdbdaee20fdb152ff469491f0, verifies Room migration/repository tests and confirms the persistence foundation does not claim process-death recovery until coordinator/UI wiring exists.
+- known_limitations: This child intentionally does not yet connect ChatAttachmentSessionCoordinator or ChatViewModel to the repository; process-death recovery and durable timeline behavior remain incomplete until the next authorized child. No physical-device evidence is claimed.
