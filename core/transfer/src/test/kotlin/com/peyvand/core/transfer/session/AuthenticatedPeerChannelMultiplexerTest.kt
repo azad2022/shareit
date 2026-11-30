@@ -137,7 +137,11 @@ class AuthenticatedPeerChannelMultiplexerTest {
             ),
             fileA.outputStream,
         )
-        fileA.outputStream.flush()
+        // The receiver closes the authenticated socket as soon as it rejects the
+        // unclaimed channel. The sender may therefore observe the teardown during
+        // flush; that transport-side IOException is expected and is not the
+        // security assertion this test is making.
+        runCatching { fileA.outputStream.flush() }
 
         assertTrue("The receiver should reject an unclaimed channel frame.", failure.await(2, TimeUnit.SECONDS))
         assertNotNull(failureCause.get())
