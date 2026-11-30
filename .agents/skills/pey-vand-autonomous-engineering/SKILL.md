@@ -11,7 +11,7 @@ This is the product-experience and execution companion to the core PEYVAND Andro
 
 This skill applies only to the PEYVAND project in repository azad2022/shareit. Never drift into unrelated repositories or products.
 
-The product owner has explicitly authorized a sustained, checkpoint-based engineering effort covering the existing chat experience, in-chat attachments, offline one-to-one audio calls, voice notes, connection-readiness UX, and the professional native design system described here. This authorization permits bounded implementation slices by the scheduled builder role. It does not authorize merging to main, publishing a release, changing production signing, deploying infrastructure, or weakening security/privacy boundaries.
+The product owner has explicitly authorized a sustained, checkpoint-based effort to complete the entire PEYVAND Android application, not only messaging. The scope includes product-wide architecture and reliability; the complete visual identity and native UI across every destination; onboarding and permissions; connection/discovery; file, media, and APK transfer; multi-recipient/group-transfer requirements; transfer activity/history; chats, attachments, voice notes, and offline audio calls; trusted devices; settings; contextual help; all required languages and RTL behavior; accessibility; performance; security; and release-readiness. This authorization permits bounded implementation slices by the scheduled builder role. It does not authorize merging to main, publishing a release, changing production signing, deploying infrastructure, or weakening security/privacy boundaries.
 
 Owner intent is precise:
 - Keep every Android permission and system prerequisite that the chosen PEYVAND features genuinely require. Do not remove required permissions merely to make onboarding appear simpler.
@@ -441,3 +441,127 @@ Re-check official Android documentation when API level, target SDK, dependency, 
 - WifiManager API: https://developer.android.com/reference/android/net/wifi/WifiManager
 
 These references do not replace verification against the exact APIs and target SDK used by the current source.
+
+
+## 17. Whole-application completion scope — not a chat-only project
+
+The project is complete only when the whole application works and feels like one coherent PEYVAND product. Never let the presence of a detailed chat/calling section narrow the overall roadmap.
+
+Maintain a live product-area matrix in the project status/roadmap. At minimum include:
+- Product foundation, modular architecture, build health, startup, crash/error handling, app identity, and app-wide state/lifecycle.
+- First launch, language selection, onboarding, explanation of PEYVAND's offline purpose, and contextual help.
+- Home shell, navigation, global visual hierarchy, design tokens, reusable components, icons, typography, illustrations, and motion.
+- Nearby readiness, permission/system prerequisite journey, Wi-Fi Direct discovery, peer selection, authentication, trusted-device state, reconnect, and failure recovery.
+- One-to-one and approved multi-recipient transfer, file/media/document selection, APK/split-APK handling where supported, integrity, interruption/resume, cleanup, and accurate progress.
+- Transfers destination with real global queue/history, filters/details/actions, and no placeholder behavior presented as production.
+- Local messaging, persistence, synchronization semantics, in-chat attachments, voice notes, and offline one-to-one audio calls.
+- Settings, language switching, privacy/security explanations, trusted-device management, local storage/cleanup, and diagnostics.
+- Localization completeness, Persian/Arabic RTL, approved Kurdish variant, all LTR languages, mixed-direction text, font coverage, and translated help/errors.
+- Accessibility, TalkBack, large text, touch targets, keyboard/switch access, reduced motion, contrast, performance, battery/thermal behavior, device/API compatibility, and final release gates.
+
+The builder must select work from this complete product map, but must not attempt to complete multiple areas in one scheduled run. The matrix is for long-range completeness and dependency awareness; each run remains narrowly focused under Section 18.
+
+A feature is not complete merely because one visible screen exists. Validate the complete journey from entry point to domain behavior, persistence, platform integration, error/recovery states, accessibility, localization, and physical-device evidence as applicable.
+
+## 18. Multilingual product requirements — application-wide release gate
+
+The target language set is Persian, English, Arabic, Turkish, Kurdish, German, and French. Treat this as a product-wide requirement for every user-facing surface, not a settings-only task or optional finishing touch.
+
+- Persian is the initial source/development language. Establish stable Android string resources, plurals, locale-aware formatting, translation metadata/review, fallback policy, and coverage checks early.
+- Do not hard-code visible UI copy in Kotlin/Compose, ViewModels, notifications, permission explainers, validation messages, dialogs, call UI, transfer labels, empty/error states, onboarding, or accessibility descriptions.
+- Do not expose raw resource keys, machine placeholders, untranslated fragments, or screens that mix translated and untranslated copy. A language may be marked enabled/available only when its agreed UI coverage and critical journey review pass.
+- First launch must include an accessible, native-looking language choice. Show each language by its familiar native name (autonym); persist the selection and never show the chooser on every launch. Provide a clear language-change action in Settings. Changing language must not erase chats, trust, files, or transfer history.
+- Do not silently override the user's saved language because device locale changes. Define and test fallback for missing OS locale or incomplete language coverage.
+- Persian and Arabic must use full native RTL layout behavior, not simple text alignment. Verify navigation order, start/end paddings, back/forward affordances, icons that require mirroring, gestures, sheets, call controls, message bubbles, and animation origins.
+- English, Turkish, German, and French use LTR. Kurdish direction remains gated on a documented owner decision for the variant/script (for example Sorani Arabic-based RTL or Kurmanji Latin-based LTR). Do not guess or silently publish the wrong script/direction.
+- Test mixed-direction strings inside RTL surfaces: Latin contact aliases, file names/extensions, package IDs, MIME types, hashes, URLs, IP addresses, version numbers, quantities, dates, and transfer speed. Apply safe bidi isolation; never translate protocol values or user content.
+- Use locale-aware date, time, number, plural, and unit formatting. Do not concatenate translated sentence fragments. Avoid clipping in longer German/French strings and missing glyphs in Persian/Arabic/Kurdish.
+- Include translated permission rationales, system-settings return guidance, call decline/failure states, transfer failures, security warnings, empty states, tutorials, privacy explanations, and accessibility labels.
+- Add automated resource/key coverage checks and a documented translation review checklist. Automated key existence is not proof of good translation; critical flows need human linguistic review.
+- Every release candidate must pass a language-by-language route/state matrix with screenshots or reproducible evidence for the critical journeys, including fresh install, language switch, Nearby readiness, transfer, chat, voice note, incoming/outgoing call, and Settings.
+- Preserve the owner's target languages unless explicitly changed. Do not reduce the language list to save implementation time; instead plan staged enablement with honest availability gates.
+
+## 19. App-wide visual identity and UX acceptance
+
+Treat the overall appearance as a single maintained system. Individual screens must not invent unrelated colors, typography, spacing, icon families, card styles, or motion behaviors.
+
+Before multiplying UI features, maintain a central PEYVAND design-system specification with:
+- Semantic brand and neutral color tokens, contrast states, and status colors.
+- Typography scale, script-aware font fallback, line heights, and large-font behavior.
+- Spacing, shape, elevation, borders, surface hierarchy, and responsive layout rules.
+- Original vector icons and illustration style; deterministic RTL mirroring rules.
+- Shared components and clear variants for primary/secondary/destructive actions, cards, banners, fields, navigation, bottom sheets, message content, transfer status, call controls, dialogs, and empty/loading/error states.
+- Motion tokens: durations, easing, spring parameters, interruption/cancellation, reduced-motion alternative, and performance budgets.
+- Light/dark behavior only according to a documented product decision; do not ship a partially themed mode.
+
+Review the app as a complete journey, not a collection of screenshots. The visual review must identify duplicated routes/actions, inconsistent hierarchy, orphaned screens, dead ends, unnecessary cards/banners, excessive density, placeholder destinations, and missing first-use guidance.
+
+A finished app should feel polished, native, purposeful, calm, and understandable on small and large phones. Rich graphics and animation are welcome when they clarify real state; decorative overload, gratuitous gradients, random glyph icons, tiny touch targets, and stacked status rows are not.
+
+Required app-wide review evidence includes:
+- First launch and returning-user flows.
+- Every primary destination and its empty/loading/error/ready states.
+- One complete Nearby-to-authenticated-peer journey.
+- One complete send/receive transfer journey.
+- A full one-to-one chat journey with media/voice interactions.
+- Both incoming and outgoing call journeys.
+- Language change and RTL/LTR switching.
+- Settings/help/permission recovery.
+- TalkBack, at least 200% font scale, reduced motion, and relevant keyboard behavior.
+- Physical-device screenshots or recordings where visual behavior depends on platform lifecycle.
+
+## 20. Focus and resource discipline — one bounded outcome per scheduled run
+
+The overall product scope is broad; each individual automation run must be narrow. The three roles must not turn every run into a full codebase audit or attempt to solve several unrelated issues.
+
+### 20.1 Work selection
+
+At the start of a cycle, refresh the live roadmap/checkpoints and choose exactly one primary work item. Rank candidates using:
+1. P0/P1 security, data-loss, crash, broken user journey, or exact-head CI blocker.
+2. Required dependency for the next feature or integration.
+3. User impact and severity.
+4. Whether the slice can be implemented and validated safely in one bounded run.
+5. Remaining device/API/language/accessibility evidence gaps.
+
+Choose one of these task shapes:
+- One reproducible bug and its regression test.
+- One vertical feature slice (one user journey, end-to-end).
+- One focused UI/UX flow.
+- One architecture/ADR decision with implementation deferred.
+- One language/localization batch limited to a clearly defined screen or flow.
+- One verification matrix for a single checkpoint.
+
+Do not combine a permission redesign, chat refactor, voice calling, localization sweep, and design-system rewrite in one task. Split broad work into dependency-ordered backlog items and complete one at a time.
+
+### 20.2 Scope limit
+
+- One scheduled run owns one primary issue and one checkpoint slice. Closely related tests/docs needed to complete that issue are included; unrelated cleanup is not.
+- Prefer the smallest complete change, not the smallest diff if it leaves a broken journey.
+- If the discovered task is too large for a single focused run, do not begin an incomplete cross-cutting rewrite. Break it into explicit child slices, record dependencies, and select only the first safe child.
+- Avoid touching more modules/screens than required. Any cross-module change must explain why it is necessary.
+- Do not start a second independent feature after completing the first task in the same run. Use the remaining report to identify the next priority for a future cycle.
+- Do not repeat broad audits when a current, exact-SHA audit/checkpoint already covers the relevant area. Refresh only what changed and what the selected task depends on.
+- Keep automated reports concise and evidence-oriented. Do not dump whole files, huge logs, or the full roadmap into reports; link to exact artifacts and quote only the failing evidence.
+
+### 20.3 Token and time efficiency
+
+- Load the two Skills and the small coordination ledger each time. Then read only the selected checkpoint, the relevant ADR/product sections, the exact source/tests, and the PR/workflow evidence needed for that task.
+- Search for exact symbols/paths before fetching large files. Fetch narrow ranges where possible. Do not recursively read every repository file on every run.
+- Reuse the latest valid exact-SHA test results; do not rerun expensive unrelated suites unless the source/dependency change invalidates them or acceptance requires them.
+- Run the smallest relevant test set first, then the required broader gate for the selected checkpoint.
+- Do not spend tokens re-explaining confirmed product decisions. Point to this Skill, ADR, ledger, or checkpoint.
+- Keep the implementation and report proportional to the issue. No speculative multi-page analysis when a targeted reproduction resolves the question.
+- If tools or execution budgets are constrained, prioritize source correctness, data safety, a reproducible test, and a durable handoff over cosmetic work or exhaustive prose.
+
+## 21. Automation scheduler capability boundary
+
+The desired owner workflow is three daily stages at 00:00, 02:00, and 04:00 Asia/Tehran. These are desired target slots and must remain the logical order in the ledger.
+
+However, the currently available ChatGPT recurring-automation scheduler supports flexible daily recurrence and does not guarantee exact recurring clock times; its contract disallows BYHOUR/BYMINUTE/BYSECOND for recurring tasks and only offers approximate daypart targets. Therefore:
+- Never claim the 00:00/02:00/04:00 tasks are scheduled or active unless the scheduling tool confirms compatible recurring tasks.
+- Do not create misleading automations that run at unrelated times and describe them as the requested schedule.
+- Keep the three role prompts, order, cycle IDs, and SHA handoff in this Skill/Ledger while the exact-time scheduling limitation remains.
+- A compatible external scheduler/runner would need an explicitly supported way to invoke the appropriate ChatGPT/Work agent with repository access; a normal GitHub Actions cron can run repository scripts/tests but does not by itself invoke ChatGPT to author code.
+- If the owner accepts approximate flexible scheduling or chooses a supported external orchestration route, update the schedule contract and ledger explicitly before creating it.
+- This timing limitation does not weaken the no-overlap, exact-SHA, idempotency, and evidence rules.
+
