@@ -122,3 +122,46 @@ data class ChatCryptoStateEntity(
         const val CURRENT_KEY_VERSION = 1
     }
 }
+
+
+@Entity(
+    tableName = "chat_attachment_records",
+    foreignKeys = [
+        ForeignKey(
+            entity = ChatConversationEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["conversation_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["conversation_id", "created_at_ms", "id"]),
+        Index(value = ["peer_identity_fingerprint", "created_at_ms"]),
+    ],
+)
+data class ChatAttachmentEntity(
+    @PrimaryKey
+    val id: String,
+    @ColumnInfo(name = "conversation_id")
+    val conversationId: String,
+    @ColumnInfo(name = "peer_identity_fingerprint")
+    val peerIdentityFingerprint: String,
+    val direction: String,
+    @ColumnInfo(name = "display_name")
+    val displayName: String,
+    @ColumnInfo(name = "mime_type")
+    val mimeType: String,
+    @ColumnInfo(name = "total_bytes")
+    val totalBytes: Long?,
+    @ColumnInfo(name = "transferred_bytes")
+    val transferredBytes: Long,
+    val status: String,
+    @ColumnInfo(name = "created_at_ms")
+    val createdAtMillis: Long,
+    @ColumnInfo(name = "updated_at_ms")
+    val updatedAtMillis: Long,
+    @ColumnInfo(name = "content_reference")
+    val contentReference: String?,
+    @ColumnInfo(name = "failure_code")
+    val failureCode: String?,
+)
