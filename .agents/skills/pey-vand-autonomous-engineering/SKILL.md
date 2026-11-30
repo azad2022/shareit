@@ -553,15 +553,22 @@ Do not combine a permission redesign, chat refactor, voice calling, localization
 - Keep the implementation and report proportional to the issue. No speculative multi-page analysis when a targeted reproduction resolves the question.
 - If tools or execution budgets are constrained, prioritize source correctness, data safety, a reproducible test, and a durable handoff over cosmetic work or exhaustive prose.
 
-## 21. Automation scheduler capability boundary
+## 21. Active automation schedule and timing boundary
 
-The desired owner workflow is three daily stages at 00:00, 02:00, and 04:00 Asia/Tehran. These are desired target slots and must remain the logical order in the ledger.
+Three separate daily ChatGPT automations have been created and verified as enabled for PEYVAND. All use Asia/Tehran and one shared ChatGPT conversation context:
+- PEYVAND Builder — Stage A; local DTSTART target 00:00.
+- PEYVAND Reviewer — Stage B; local DTSTART target 02:00.
+- PEYVAND Remediator — Stage C; local DTSTART target 04:00.
 
-However, the currently available ChatGPT recurring-automation scheduler supports flexible daily recurrence and does not guarantee exact recurring clock times; its contract disallows BYHOUR/BYMINUTE/BYSECOND for recurring tasks and only offers approximate daypart targets. Therefore:
-- Never claim the 00:00/02:00/04:00 tasks are scheduled or active unless the scheduling tool confirms compatible recurring tasks.
-- Do not create misleading automations that run at unrelated times and describe them as the requested schedule.
-- Keep the three role prompts, order, cycle IDs, and SHA handoff in this Skill/Ledger while the exact-time scheduling limitation remains.
-- A compatible external scheduler/runner would need an explicitly supported way to invoke the appropriate ChatGPT/Work agent with repository access; a normal GitHub Actions cron can run repository scripts/tests but does not by itself invoke ChatGPT to author code.
-- If the owner accepts approximate flexible scheduling or chooses a supported external orchestration route, update the schedule contract and ledger explicitly before creating it.
-- This timing limitation does not weaken the no-overlap, exact-SHA, idempotency, and evidence rules.
+Their recurrence is daily (all seven days). The first scheduled occurrence returned by the scheduler is 2026-12-01 at 00:00, 02:00, and 04:00 respectively, each displayed with the +03:30 Tehran offset.
+
+IMPORTANT: all three recurring tasks use flexible_schedule. DTSTART records the desired local target, but ChatGPT does not guarantee exact recurring execution at those clock times. A run may start earlier or later. Never promise exact execution or assume a two-hour gap has elapsed. The durable ledger and exact-SHA handoff are authoritative:
+- Builder may write only one bounded slice and then records its SHA.
+- Reviewer proceeds only when the matching same-cycle Builder record is complete and the live SHA matches.
+- Remediator proceeds only when the matching same-cycle Reviewer record exists and reviewed SHA still matches.
+- A late/out-of-order stage must safely record BLOCKED/NO-OP rather than overlap, guess, or act on a different SHA.
+
+At every run, check that the tasks remain enabled and inspect the current ledger/branch state. Do not create duplicates if an existing role task is already active. Never change, disable, delete, or materially reschedule these tasks without explicit owner approval.
+
+This design uses the current supported flexible daily recurrence instead of claiming unsupported exact-time guarantees. If the owner later requires wall-clock precision or guaranteed stage spacing, move to a compatible external orchestrator that can invoke an authorized coding/review agent with repository access; do not assume a generic cron job can make ChatGPT author code by itself.
 
