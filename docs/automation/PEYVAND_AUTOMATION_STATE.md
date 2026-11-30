@@ -1,0 +1,56 @@
+# PEYVAND Autonomous Engineering — Coordination Ledger
+
+This file is the durable handoff between the three scheduled roles. The Skill at
+.agents/skills/pey-vand-autonomous-engineering/SKILL.md defines the full process.
+
+## Operating contract
+
+- Repository: azad2022/shareit only.
+- Timezone: Asia/Tehran.
+- Intended daily targets: 00:00 Builder, 02:00 Independent Reviewer, 04:00 Remediator/Verifier.
+- Scheduler starts may be flexible. Stage completion and exact-SHA handoff govern execution; wall-clock time never authorizes overlap.
+- Main is read-only for automation. No automatic PR merge, release, production signing, or deployment.
+- No permission is removed to simplify UX. Required prerequisites remain, with an elegant progressive guide and no Search action until readiness is complete.
+
+## Initial baseline (2026-11-30)
+
+- main SHA: f7dd81a456ba4c603321c2489e481af3e1d6e9be.
+- PR #7 / feature/cp-chat-003-bidirectional-attachments / SHA 0b08bc2c27416ae1efc601878ef042126cc56083:
+  exact-head CI run 46282679835 passed Build/unit/lint and API 26/API 36 instrumentation.
+  Physical two-device acceptance and durable attachment history/recovery remain incomplete.
+- PR #8 / feature/pey-vand-chat-ux-refinement / SHA 7fcfabb0cb9c3cdf425aa0444f7362f56e4587ca:
+  exact-head CI run 46284219620 passed API 26/API 36 instrumentation but failed Build/unit/lint. Failing test:
+  AuthenticatedPeerChannelMultiplexerTest > peer frame for unopened channel fails the authenticated multiplexer.
+- PR #6 is a Debug-only UI preview; its sample voice-note UI is not a real recording/playback implementation.
+- Audio call implementation is not yet demonstrated by a complete physical two-device call.
+- Relevant PRs remain separate. Do not assume any PR has merged; refresh current GitHub state before each run.
+
+## Current cycle
+
+- cycle_id: NOT_STARTED
+- status: IDLE
+- active_checkpoint: NOT_SELECTED
+- workstream_branch: NONE
+- builder_start_sha: NONE
+- builder_end_sha: NONE
+- reviewer_reviewed_sha: NONE
+- remediator_end_sha: NONE
+- active_pr: NONE
+- exact_head_ci: NOT_RUN
+- blocking_findings: NONE
+- checkpoint_status: IN_PROGRESS
+
+## Daily handoff records
+
+Append one entry per Tehran-local cycle. Do not overwrite prior cycle history.
+
+### Template
+
+- cycle_id: YYYY-MM-DD-Asia-Tehran
+- selected_checkpoint_and_slice:
+- stage_A_builder: status, start_sha, end_sha, branch, PR, workflow IDs, evidence
+- stage_B_reviewer: status, reviewed_sha, findings by severity, evidence
+- stage_C_remediator: status, start_sha, end_sha, tests, workflow IDs, evidence
+- checkpoint_result: IN_PROGRESS | BLOCKED | PASSED
+- next_action:
+- known_limitations:
