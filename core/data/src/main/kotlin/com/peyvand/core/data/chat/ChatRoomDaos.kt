@@ -109,6 +109,22 @@ interface ChatOutboxDao {
 }
 
 @Dao
+interface ChatAttachmentDao {
+    @Query(
+        "SELECT * FROM chat_attachment_records " +
+            "WHERE conversation_id = :conversationId " +
+            "ORDER BY created_at_ms ASC, id ASC LIMIT :limit",
+    )
+    fun observeForConversation(conversationId: String, limit: Int): Flow<List<ChatAttachmentEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(record: ChatAttachmentEntity)
+
+    @Query("DELETE FROM chat_attachment_records WHERE id = :recordId")
+    suspend fun deleteById(recordId: String): Int
+}
+
+@Dao
 interface ChatTrustedPeerDao {
     @Query("SELECT * FROM chat_trusted_peers ORDER BY last_authenticated_at_ms DESC")
     fun observeAll(): Flow<List<ChatTrustedPeerEntity>>
