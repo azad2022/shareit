@@ -26,7 +26,7 @@ class RoomChatAttachmentRepository(
     ): Flow<List<ChatAttachmentRecord>> {
         require(limit in 1..MAX_QUERY_LIMIT)
         return attachments.observeForConversation(conversationId.value, limit)
-            .map { rows -> rows.map(ChatAttachmentEntity::toDomain) }
+            .map { rows -> rows.map { row -> row.toDomain() } }
             .flowOn(ioDispatcher)
     }
 
