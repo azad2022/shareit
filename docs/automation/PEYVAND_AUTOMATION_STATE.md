@@ -28,11 +28,12 @@ This file is the durable handoff between the three scheduled roles. The Skill at
 ## Current cycle
 
 - cycle_id: 2026-12-01-Asia-Tehran
-- status: BUILT
+- status: IN_PROGRESS
 - active_checkpoint: CP-CHAT-003
 - workstream_branch: feature/cp-chat-003-attachment-persistence-foundation
 - builder_start_sha: 0b08bc2c27416ae1efc601878ef042126cc56083
 - builder_end_sha: 0a14562675d9412fdbdaee20fdb152ff469491f0
+- remediator_end_sha: 207d3dbbba2e0149b70f511a753e8c6fb4d08c39
 - reviewer_reviewed_sha: 0a14562675d9412fdbdaee20fdb152ff469491f0
 - remediator_end_sha: NONE
 - active_pr: #11
@@ -135,3 +136,20 @@ The exact-time limitation therefore remains disclosed, but the three requested d
 - checkpoint_result: IN_PROGRESS
 - next_action: Stage C fixes only the member/extension `toDomain` compilation defect in RoomChatAttachmentRepository.kt, adds/retains a focused mapping regression, and reruns the exact-head build plus affected Room instrumentation tests; no unrelated persistence/UI integration work.
 - known_limitations: Reviewer did not edit source. The slice was not functionally/runtime validated because compilation failed. Migration behavior beyond compile-time review is not considered verified.
+
+
+### 2026-12-01-Asia-Tehran — Stage C Remediator and Verifier
+
+- cycle_id: 2026-12-01-Asia-Tehran
+- gate: PROCEEDED; Builder=BUILT at 0a14562675d9412fdbdaee20fdb152ff469491f0; Reviewer=REVIEWED at the same SHA; live branch head matched before remediation.
+- remediation_scope: one confirmed P1 compiler defect only — ambiguous member/extension `toDomain` method reference in RoomChatAttachmentRepository.kt:29.
+- starting_sha: 0a14562675d9412fdbdaee20fdb152ff469491f0
+- ending_sha: 207d3dbbba2e0149b70f511a753e8c6fb4d08c39
+- branch: feature/cp-chat-003-attachment-persistence-foundation
+- PR: #11 (draft, open, not merged)
+- code_change: replaced ambiguous callable reference with an explicit lambda invocation; no production security/privacy boundary or unrelated feature changed.
+- regression_evidence: existing RoomChatAttachmentRepositoryTest attachmentRecordSurvivesDatabaseReopen exercises the entity-to-domain mapping path and was retained as the focused regression for the compiler defect.
+- exact_ci: workflow 46549126345; jobs 142307585808 (Build/unit/lint), 142307586122 (API 36 storage/mTLS), 142307586264 (API 26 storage/mTLS); all IN_PROGRESS at handoff. No result inferred.
+- tests_not_run: local Gradle unavailable in this runtime; exact-head CI had not completed; physical-device validation not established; accessibility/language evidence not applicable to this data-layer slice and was not claimed.
+- checkpoint_result: IN_PROGRESS — cannot mark PASSED until exact ending SHA CI/build and affected instrumentation tests complete successfully.
+- next_action: Stage B independently reviews ending SHA 207d3dbbba2e0149b70f511a753e8c6fb4d08c39 after workflow 46549126345 completes; verify exact-head build and Room instrumentation results before any further remediation.
