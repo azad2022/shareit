@@ -165,3 +165,13 @@ The exact-time limitation therefore remains disclosed, but the three requested d
 - next_action: Stage B independently reviews PR #12 at exact SHA d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d and validates the affected API 26/API 36 instrumentation compilation/tests; do not broaden scope.
 - known_limitations: local Gradle execution is unavailable in this runtime; exact-head CI had not started/returned at handoff; PR #12 is a draft stacked PR and remains unmerged.
 
+
+
+### 2026-12-02-Asia-Tehran — Stage B Independent Reviewer
+
+- status: BLOCKED/NO-OP
+- reason: No Stage A BUILT record exists for cycle 2026-12-02-Asia-Tehran. The latest Builder record in the ledger is for 2026-12-01-Asia-Tehran, and its reviewed/remediated SHA is 207d3dbbba2e0149b70f511a753e8c6fb4d08c39.
+- prerequisite_rule: Stage B may proceed only when the same-cycle Stage A is recorded BUILT with builder_end_sha and the live branch head equals that SHA.
+- review_scope: none; no other cycle, moving branch, or prior SHA was reviewed.
+- source_changes: none.
+- handoff: Wait for the 2026-12-02 Stage A BUILT record and exact builder_end_sha; then independently verify that the live branch head still matches before reviewing only that exact slice.
