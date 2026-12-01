@@ -27,18 +27,17 @@ This file is the durable handoff between the three scheduled roles. The Skill at
 
 ## Current cycle
 
-- cycle_id: 2026-12-01-Asia-Tehran
-- status: IN_PROGRESS
+- cycle_id: 2026-12-02-Asia-Tehran
+- status: BUILT
 - active_checkpoint: CP-CHAT-003
-- workstream_branch: feature/cp-chat-003-attachment-persistence-foundation
-- builder_start_sha: 0b08bc2c27416ae1efc601878ef042126cc56083
-- builder_end_sha: 0a14562675d9412fdbdaee20fdb152ff469491f0
-- remediator_end_sha: 207d3dbbba2e0149b70f511a753e8c6fb4d08c39
-- reviewer_reviewed_sha: 0a14562675d9412fdbdaee20fdb152ff469491f0
+- workstream_branch: fix/cp-chat-003-room-test-coroutine
+- builder_start_sha: 207d3dbbba2e0149b70f511a753e8c6fb4d08c39
+- builder_end_sha: d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d
+- reviewer_reviewed_sha: NONE
 - remediator_end_sha: NONE
-- active_pr: #11
-- exact_head_ci: FAILED; workflow 46515023186 (Build/unit/lint + API 26/API 36 storage/mTLS jobs failed at compile step)
-- blocking_findings: P1 confirmed compile blocker in RoomChatAttachmentRepository.kt:29; persistence foundation is not merge-ready
+- active_pr: #12 (stacked on PR #11)
+- exact_head_ci: NOT_RETURNED; no workflow run currently associated with d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d
+- blocking_findings: prior exact-head CI blocker was test-compilation failure at RoomChatAttachmentRepositoryTest.kt:115; this slice fixes only the suspend-call context
 - checkpoint_status: IN_PROGRESS
 
 ## Daily handoff records
@@ -153,3 +152,16 @@ The exact-time limitation therefore remains disclosed, but the three requested d
 - tests_not_run: local Gradle unavailable in this runtime; exact-head CI had not completed; physical-device validation not established; accessibility/language evidence not applicable to this data-layer slice and was not claimed.
 - checkpoint_result: IN_PROGRESS — cannot mark PASSED until exact ending SHA CI/build and affected instrumentation tests complete successfully.
 - next_action: Stage B independently reviews ending SHA 207d3dbbba2e0149b70f511a753e8c6fb4d08c39 after workflow 46549126345 completes; verify exact-head build and Room instrumentation results before any further remediation.
+
+### 2026-12-02-Asia-Tehran — Stage A Builder
+
+- cycle_id: 2026-12-02-Asia-Tehran
+- selected_checkpoint_and_slice: CP-CHAT-003 — fix the exact-head Android instrumentation compilation blocker in RoomChatAttachmentRepositoryTest only.
+- stage_A_builder: BUILT; start_sha=207d3dbbba2e0149b70f511a753e8c6fb4d08c39; end_sha=d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d; branch=fix/cp-chat-003-room-test-coroutine; PR=#12; workflow=none returned at handoff; one test file changed, 2 additions/2 deletions.
+- exact_tests: GitHub workflow 46549126345 previously proved API 26 and API 36 instrumentation compilation failed at RoomChatAttachmentRepositoryTest.kt:115 because a suspend DAO method was called from non-suspending seedConversation(). This child changes only JUnit setup/helper coroutine context. No new test result is claimed for d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d.
+- stage_B_reviewer: PENDING; review only exact SHA d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d.
+- stage_C_remediator: PENDING.
+- checkpoint_result: IN_PROGRESS
+- next_action: Stage B independently reviews PR #12 at exact SHA d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d and validates the affected API 26/API 36 instrumentation compilation/tests; do not broaden scope.
+- known_limitations: local Gradle execution is unavailable in this runtime; exact-head CI had not started/returned at handoff; PR #12 is a draft stacked PR and remains unmerged.
+
