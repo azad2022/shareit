@@ -30,7 +30,7 @@ class RoomChatAttachmentRepositoryTest {
     private lateinit var repository: ChatAttachmentRepository
 
     @Before
-    fun setUp() {
+    fun setUp() = runBlocking {
         database = ChatDatabaseFactory.open(context, databaseName)
         repository = RoomChatAttachmentRepository(database)
         seedConversation(conversation)
@@ -111,7 +111,7 @@ class RoomChatAttachmentRepositoryTest {
         }
     }
 
-    private fun seedConversation(id: ChatConversationId) {
+    private suspend fun seedConversation(id: ChatConversationId) {
         database.conversations().insertIfAbsent(
             ChatConversationEntity(
                 id = id.value,
