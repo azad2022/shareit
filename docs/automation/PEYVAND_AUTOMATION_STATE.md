@@ -205,3 +205,13 @@ The exact-time limitation therefore remains disclosed, but the three requested d
 - checkpoint_result: BLOCKED
 - next_action: Stage B must obtain/observe an exact-head workflow result for d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d; if the fix fails, review only that failure before any new implementation.
 - known_limitations: No production source, schema, protocol, UI, security, signing, or main branch was changed in this cycle.
+
+### 2026-12-03-Asia-Tehran — Stage B Independent Reviewer
+
+- stage_B_reviewer: BLOCKED/NO-OP
+- prerequisite: missing exact-cycle Stage A BUILT record for 2026-12-03-Asia-Tehran; the latest recorded Builder cycle is 2026-12-02-Asia-Tehran.
+- reviewed_sha: NONE
+- evidence/workflow_ids: NONE; no prior-cycle SHA, branch, PR, or CI evidence was reused.
+- action: no source review performed and no source code changed. Stage B did not review the 2026-12-02 slice because the contract forbids reviewing another cycle when the exact current-cycle Builder handoff is absent.
+- next_action: Stage A must first record BUILT for 2026-12-03-Asia-Tehran with a builder_end_sha and branch; Stage B may then verify that live branch head equals that exact SHA and review only that slice.
+- checkpoint_result: IN_PROGRESS
