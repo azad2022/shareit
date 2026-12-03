@@ -228,3 +228,13 @@ The exact-time limitation therefore remains disclosed, but the three requested d
 - checkpoint_result: IN_PROGRESS
 - next_action: Stage B must verify whether an exact-head workflow result becomes available for SHA d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d; if none exists, record BLOCKED without modifying source.
 - known_limitations: Gradle was not run locally in this environment. No workflow run or commit status exists for the exact head. No source, schema, protocol, UI, security, signing, or main-branch changes were made.
+
+### 2026-12-04-Asia-Tehran — Stage B Independent Reviewer
+
+- stage_B_reviewer: BLOCKED/NO-OP
+- prerequisite: the same-cycle Stage A record is explicitly BLOCKED, not BUILT. The current-cycle section has status=BLOCKED and builder_end_sha=d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d, but the daily Stage A record also states BLOCKED, source_changes=NONE, tests=NOT_RUN, workflow_ids=NONE, and no exact-head commit status. A builder_end_sha on a BLOCKED handoff does not satisfy the BUILT gate.
+- reviewed_sha: NONE
+- evidence/workflow_ids: NONE; no code review or CI inference performed. Companion Skill blob e22b102109e1dbb4eb0a71038a8c7f8c45555183 and core Skill blob 7d43d63ab85cd2e15cc46093f6eb19049de824ff were read; Ledger blob before this append was 34e1cb3fb4deab535bdf0080dd67ff3e1033d6c8.
+- action: no source files, PRs, work branches, or checkpoint implementation were reviewed or changed. No other cycle was substituted.
+- next_action: Stage A must resolve the recorded blocker and create a same-cycle BUILT record with a concrete builder_end_sha, exact work branch, PR/slice, and test/CI evidence where available. Stage B must then verify the live branch head equals that SHA before reviewing only that slice.
+- checkpoint_result: IN_PROGRESS; no PASSED status inferred.
