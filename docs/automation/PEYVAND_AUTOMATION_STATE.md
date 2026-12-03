@@ -27,17 +27,17 @@ This file is the durable handoff between the three scheduled roles. The Skill at
 
 ## Current cycle
 
-- cycle_id: 2026-12-02-Asia-Tehran
-- status: BUILT
+- cycle_id: 2026-12-04-Asia-Tehran
+- status: BLOCKED
 - active_checkpoint: CP-CHAT-003
 - workstream_branch: fix/cp-chat-003-room-test-coroutine
-- builder_start_sha: 207d3dbbba2e0149b70f511a753e8c6fb4d08c39
+- builder_start_sha: d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d
 - builder_end_sha: d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d
 - reviewer_reviewed_sha: NONE
 - remediator_end_sha: NONE
-- active_pr: #12 (stacked on PR #11)
-- exact_head_ci: NOT_RETURNED; no workflow run currently associated with d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d
-- blocking_findings: prior exact-head CI blocker was test-compilation failure at RoomChatAttachmentRepositoryTest.kt:115; this slice fixes only the suspend-call context
+- active_pr: #12 (open, draft, unmerged)
+- exact_head_ci: NOT_AVAILABLE; no workflow run and no commit status for d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d
+- blocking_findings: cannot safely implement another change without a fresh exact-head CI result or a reproducible failure; local Gradle execution unavailable in this run
 - checkpoint_status: IN_PROGRESS
 
 ## Daily handoff records
@@ -215,3 +215,16 @@ The exact-time limitation therefore remains disclosed, but the three requested d
 - action: no source review performed and no source code changed. Stage B did not review the 2026-12-02 slice because the contract forbids reviewing another cycle when the exact current-cycle Builder handoff is absent.
 - next_action: Stage A must first record BUILT for 2026-12-03-Asia-Tehran with a builder_end_sha and branch; Stage B may then verify that live branch head equals that exact SHA and review only that slice.
 - checkpoint_result: IN_PROGRESS
+
+
+### 2026-12-04-Asia-Tehran — Stage A Builder
+
+- cycle_id: 2026-12-04-Asia-Tehran
+- selected_checkpoint_and_slice: CP-CHAT-003 — attempt to resolve the outstanding exact-head validation gate for the Room attachment instrumentation coroutine-fixture fix (PR #12); no new source change authorized without fresh failure evidence.
+- stage_A_builder: BLOCKED; start_sha=d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d; end_sha=d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d; branch=fix/cp-chat-003-room-test-coroutine; PR=#12; workflow_ids=NONE; combined_status=NONE; tests=NOT_RUN; source_changes=NONE.
+- live_evidence: PR #12 remains OPEN/DRAFT/UNMERGED with head SHA d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d and base SHA 207d3dbbba2e0149b70f511a753e8c6fb4d08c39. Its only diff is RoomChatAttachmentRepositoryTest.kt: JUnit setUp uses runBlocking and seedConversation is suspend. GitHub returned no workflow runs and no commit statuses for this exact SHA.
+- stage_B_reviewer: BLOCKED/NO-OP until Stage A can provide exact-head CI evidence or a reproducible test failure; do not review a moving branch or infer success.
+- stage_C_remediator: PENDING; no same-cycle reviewer result exists.
+- checkpoint_result: IN_PROGRESS
+- next_action: Stage B must verify whether an exact-head workflow result becomes available for SHA d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d; if none exists, record BLOCKED without modifying source.
+- known_limitations: Gradle was not run locally in this environment. No workflow run or commit status exists for the exact head. No source, schema, protocol, UI, security, signing, or main-branch changes were made.
