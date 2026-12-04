@@ -27,7 +27,7 @@ This file is the durable handoff between the three scheduled roles. The Skill at
 
 ## Current cycle
 
-- cycle_id: 2026-12-04-Asia-Tehran
+- cycle_id: 2026-12-05-Asia-Tehran
 - status: BLOCKED
 - active_checkpoint: CP-CHAT-003
 - workstream_branch: fix/cp-chat-003-room-test-coroutine
@@ -37,7 +37,7 @@ This file is the durable handoff between the three scheduled roles. The Skill at
 - remediator_end_sha: NONE
 - active_pr: #12 (open, draft, unmerged)
 - exact_head_ci: NOT_AVAILABLE; no workflow run and no commit status for d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d
-- blocking_findings: cannot safely implement another change without a fresh exact-head CI result or a reproducible failure; local Gradle execution unavailable in this run
+- blocking_findings: PR #12 exact head has no Actions run or commit status; local Gradle execution unavailable; cannot safely infer whether coroutine fixture fix compiles
 - checkpoint_status: IN_PROGRESS
 
 ## Daily handoff records
@@ -238,3 +238,18 @@ The exact-time limitation therefore remains disclosed, but the three requested d
 - action: no source files, PRs, work branches, or checkpoint implementation were reviewed or changed. No other cycle was substituted.
 - next_action: Stage A must resolve the recorded blocker and create a same-cycle BUILT record with a concrete builder_end_sha, exact work branch, PR/slice, and test/CI evidence where available. Stage B must then verify the live branch head equals that SHA before reviewing only that slice.
 - checkpoint_result: IN_PROGRESS; no PASSED status inferred.
+
+
+### 2026-12-05-Asia-Tehran — Stage A Builder
+
+- cycle_id: 2026-12-05-Asia-Tehran
+- selected_checkpoint_and_slice: CP-CHAT-003 — exact-head validation gate for the Room attachment instrumentation coroutine-fixture fix on PR #12; no new source change without a reproducible failure.
+- stage_A_builder: BLOCKED; start_sha=d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d; end_sha=d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d; branch=fix/cp-chat-003-room-test-coroutine; PR=#12 (open/draft/unmerged); source_changes=NONE.
+- live_repository_state: PR #9 remains open/draft/unmerged and docs/pey-vand-autonomous-engineering is still the coordination branch. main remains f7dd81a456ba4c603321c2489e481af3e1d6e9be. PR #11 remains open/draft/unmerged at 207d3dbbba2e0149b70f511a753e8c6fb4d08c39; PR #12 remains open/draft/unmerged at d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d.
+- exact_evidence: workflow 46549126345 on PR #11 SHA 207d3dbbba2e0149b70f511a753e8c6fb4d08c39 completed FAILURE; this is not evidence for PR #12. GitHub returned zero workflow runs for exact PR #12 SHA d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d and commit status reports total_count=0. PR #12 diff is limited to RoomChatAttachmentRepositoryTest.kt: setUp() uses runBlocking and seedConversation() is suspend.
+- exact_tests: No local Gradle execution available. No CI result exists for the exact PR #12 head. No test/build pass is claimed.
+- stage_B_reviewer: NOT_STARTED for this cycle; Stage B must not treat this BLOCKED record as BUILT.
+- stage_C_remediator: NOT_STARTED.
+- checkpoint_result: IN_PROGRESS (validation gate remains unresolved).
+- next_action: Obtain an exact-head GitHub Actions run for SHA d1edaadbfc0c95f47abfd4893bf54bb49c54cf8d and inspect its API 26/API 36 instrumentation compilation/test results; only a reproducible failure may authorize the next source change.
+- known_limitations: No source, schema, protocol, UI, security, signing, release, or main-branch changes were made. The failure on PR #11's earlier SHA must not be conflated with validation of PR #12.
